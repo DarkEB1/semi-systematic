@@ -71,4 +71,4 @@ dividends gives the same numbers as 0.3.0. Nothing was run on real data.
 
 ## PR
 
-[#19](https://github.com/DarkEB1/semi-systematic/pull/19)
+[#23](https://github.com/DarkEB1/semi-systematic/pull/23); first opened as [#19](https://github.com/DarkEB1/semi-systematic/pull/19), closed unmerged.
