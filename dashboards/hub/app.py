@@ -14,7 +14,7 @@ def _():
     HERE = pathlib.Path(__file__).resolve().parent
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
-    from pages import agent_log, board, data_health, experiments, knowledge, tools
+    from pages import agent_log, board, data_health, experiments, knowledge, risk_ticket, tools
 
     PAGES = {
         "experiments": experiments,
@@ -23,9 +23,10 @@ def _():
         "agent-log": agent_log,
         "tools": tools,
         "board": board,
+        "risk": risk_ticket,
     }
     page = mo.ui.dropdown(options=list(PAGES), value="experiments", label="page")
-    return PAGES, mo, page
+    return PAGES, mo, page, risk_ticket
 
 
 @app.cell
@@ -44,13 +45,21 @@ def _(mo):
 
 
 @app.cell
-def _(PAGES, dataset, mo, owner, page, query, status, tag):
+def _(mo, risk_ticket):
+    # The risk page's inputs: a global for the same reason as the filters.
+    ticket = risk_ticket.controls(mo)
+    return (ticket,)
+
+
+@app.cell
+def _(PAGES, dataset, mo, owner, page, query, status, tag, ticket):
     filters = {
         "owner": owner.value,
         "tag": tag.value,
         "dataset": dataset.value,
         "status": status.value,
         "query": query.value,
+        "ticket": ticket.value,
     }
     controls = {
         "experiments": [owner, tag, dataset, status],
@@ -58,6 +67,10 @@ def _(PAGES, dataset, mo, owner, page, query, status, tag):
         "board": [owner, status],
     }.get(page.value, [])
     body = PAGES[page.value].render(mo, filters)
+    if page.value == "risk":
+        body = mo.hstack(
+            [mo.vstack(list(ticket.elements.values())), body], widths=[1, 2], align="start"
+        )
     mo.vstack([mo.md("# semi-systematic hub"), mo.hstack([page, *controls]), body])
     return
 
