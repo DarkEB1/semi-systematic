@@ -7,7 +7,9 @@ with a haircut for the search (Daniel and Paleologo). It is a tool in the sense 
 it takes market data and a strategy as arguments and never reads the bucket, `.env` or the
 repository. The engine and the bridge are
 [ADR-0014](../../knowledge/decisions/ADR-0014-backtest-engine.md), the evaluation layer
-[ADR-0013](../../knowledge/decisions/ADR-0013-backtest-tool-from-daniel-paleologo.md).
+[ADR-0013](../../knowledge/decisions/ADR-0013-backtest-tool-from-daniel-paleologo.md), and short
+borrow and dividends
+[ADR-0015](../../knowledge/decisions/ADR-0015-backtest-borrow-dividends.md).
 
 ## Use
 
@@ -69,8 +71,8 @@ Three layers, and the engine between them:
 | `Market` | `market.py` | prices by symbol and day, named `extras` (rates, surfaces), the accounting `currency`, `rate()` conversion; `MarketView` is the same data frozen at one day |
 | `Instrument` | `instruments/` | what one unit is worth (`value`), what it pays (`cashflow`), its `exposure`; `Cash` (stocks, ETFs, indices, any quote currency), `FxPair` (spot FX with carry; crosses held as two legs) |
 | `Strategy`, `Context` | `strategy.py` | the user's code: `on_day(ctx)` returns target quantities, `None` to change nothing |
-| `CostModel` | `costs.py` | the charge on each fill: `BpsCost` (bp of notional, per id or bucket), `PerUnitCost`, summed with `+` |
-| `run` | `engine.py` | the day loop: revalue and pay cashflows, fill due orders, ask the strategy, fill, record |
+| `CostModel` | `costs.py` | the charge on each fill (`BpsCost`, bp of notional per id or bucket; `PerUnitCost`) and on each day held (`BorrowCost`, bp a year on the value of a short), summed with `+` |
+| `run` | `engine.py` | the day loop: pay holding costs, revalue and pay cashflows, fill due orders, ask the strategy, fill, record |
 | `run_weights` | `weights.py` | wraps a weight table in a `TargetWeights` strategy and calls `run` |
 | `Result`, `metrics` | `result.py`, `metrics.py` | the tables (`daily`, `positions`, `trades`, `pnl`) and the summary |
 
@@ -88,6 +90,21 @@ of prices, a flat half-spread per trade by bucket (`BpsCost.by_bucket`), amounts
 currency (USD unless the `Market` says otherwise). FX: being long a pair is long its base; one
 unit of `USDBRL` is 1 BRL owed, so a long earns `1 - S0/S1` per dollar; carry accrues daily as
 `exposure * (r_base - r_quote) * days / 360` from rates known at the previous close.
+
+## Borrow and dividends
+
+`BorrowCost(bps)` charges a yearly fee, in basis points, on the value of every short at the
+previous close, for each calendar day held, on 360 days: `BpsCost(15) + BorrowCost({"XYZ": 2500},
+default=50)`. A short in an id with no rate and no default raises. The fee is in `daily.cost` and
+in the `cost` column of `Result.pnl`. A short is any position whose quantity and unit value have
+opposite signs, so a default rate also charges a short `EURUSD` and a long `USDBRL`: with FX in the
+book, give the rates per id and the pairs zero.
+
+A `Cash` instrument pays the amounts in `market.extras["dividends"]` (a `Market` of amount per
+unit on the ex-date, in the quote currency) to whoever held the unit at the previous close; a short
+pays them. Give it prices adjusted for splits but not for dividends, with the dividends on the same
+split basis: a dividend-adjusted series counts the dividend twice, and a raw close books every
+split as P&L. `Cash("SPY", dividends=None)` switches it off.
 
 ## Evaluating a family of strategies
 
@@ -194,14 +211,16 @@ lecture reports without a guarantee, data access (`quant.data`) and plotting.
 ## Limits
 
 Daily only; fills at the close plus a cost model, no order book or market impact; cash earns no
-interest (the Sharpe is over cash for self-funded positions only); no dividends, short-borrow
-cost, margin or financing; carry is simple interest on 360 days for every currency (BRL's CDI
+interest (the Sharpe is over cash for self-funded positions only); no margin or financing of
+longs; borrow is a fee the caller gives, with no availability, recall or rate history; dividends
+are cash on the ex-date, with no withholding tax; carry is simple interest on 360 days for every currency (BRL's CDI
 compounds on 252); a cross is shown as its two legs; one book per run (no per-member books yet).
 
 ## Tests
 
-`uv run pytest tools/backtest/tests -q`: about 120 tests on hand-computed fixtures, no network or
+`uv run pytest tools/backtest/tests -q`: about 130 tests on hand-computed fixtures, no network or
 bucket. Each module has its own file; `test_weights.py` checks that a weight table and the
 equivalent hand-written `Strategy` give identical results; `test_backtest.py` pins the lecture's
 worked numbers; `test_family.py` checks that walk-forward fits cannot see the future and that
-`evaluate` equals `ras_lower_bounds` on the same matrix.
+`evaluate` equals `ras_lower_bounds` on the same matrix; `test_holding.py` covers borrow and
+dividends.

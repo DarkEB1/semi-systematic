@@ -34,7 +34,7 @@ the ``Result`` of every candidate tried.
 
 from __future__ import annotations
 
-from backtest.costs import BpsCost, CostModel, NoCost, PerUnitCost
+from backtest.costs import BorrowCost, BpsCost, CostModel, NoCost, PerUnitCost
 from backtest.engine import run
 from backtest.family import evaluate, load_scores, save_scores, scores, walk_forward_weights
 from backtest.haircut import (
@@ -55,8 +55,9 @@ from backtest.splits import purged_kfold, walk_forward
 from backtest.strategy import Context, Strategy
 from backtest.weights import TargetWeights, run_weights
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = [
+    "BorrowCost",
     "BpsCost",
     "Cash",
     "Context",

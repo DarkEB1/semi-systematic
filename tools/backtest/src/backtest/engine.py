@@ -2,8 +2,9 @@
 
 At every close, in this order:
 
-1. **Revalue** what is held: each instrument's mark moves to today's value (kept from the last
-   observed day when today has none), and its cashflow since the previous close is paid.
+1. **Revalue** what is held: the cost model's holding charge since the previous close (short
+   borrow) is paid, each instrument's mark moves to today's value (kept from the last observed day
+   when today has none), and its cashflow since the previous close is paid.
 2. **Fill** orders that are due (decided ``delay`` closes ago) at today's value, paying the
    cost model's charge out of cash.
 3. **Ask** the strategy, through a ``Context`` that cannot see past today, what to hold.
@@ -121,6 +122,9 @@ class _Run:
     fills: list[dict[str, Any]] = field(default_factory=list)
 
     def revalue(self, prev: dt.date | None, day: dt.date) -> None:
+        if prev is not None:  # holding costs accrue on the marks of the earlier close
+            for inst, qty in self.book.positions.items():
+                self._charge(inst, self.costs.holding(inst, qty, self.book.marks[inst], prev, day))
         for inst, move, flow in self.book.revalue(self.market, prev, day):
             self._attribute(inst, 0, move)
             self._attribute(inst, 1, flow)
@@ -147,15 +151,18 @@ class _Run:
             if abs(qty) > EPS:
                 self.fill(inst, qty, price, day)
 
-    def fill(self, inst: Instrument, qty: float, price: float, day: dt.date) -> None:
-        cost = self.costs.cost(inst, qty, price, day)
+    def _charge(self, inst: Instrument, cost: float) -> None:
         if cost < 0:
             raise ValueError(f"cost model returned a negative cost for {inst.id}")
-        self.book.fill(inst, qty, price)
         self.book.cash -= cost
-        self.traded += abs(qty * price)
         self.cost += cost
         self._attribute(inst, 2, -cost)
+
+    def fill(self, inst: Instrument, qty: float, price: float, day: dt.date) -> None:
+        cost = self.costs.cost(inst, qty, price, day)
+        self.book.fill(inst, qty, price)
+        self._charge(inst, cost)
+        self.traded += abs(qty * price)
         self.fills.append(
             {"date": day, "instrument": inst.id, "quantity": qty, "price": price, "cost": cost}
         )
@@ -216,7 +223,7 @@ def run(
 
     ``delay`` is the number of closes between a decision and its fill: 0 fills at the close the
     decision was taken (the daily convention), 1 at the next close (more conservative).
-    ``costs`` charges every fill (default: free, ``NoCost``).
+    ``costs`` charges every fill and every day a position is held (default: free, ``NoCost``).
     """
     if delay < 0:
         raise ValueError("run: delay must be >= 0")

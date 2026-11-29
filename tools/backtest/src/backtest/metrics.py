@@ -3,7 +3,8 @@
 Every figure is computed from ``Result.daily`` with simple daily returns (the conventions):
 
 - ``total_return``: final NAV over starting capital, minus one.
-- ``ann_return``: compounded, ``(1 + total_return) ** (periods_per_year / days) - 1``.
+- ``ann_return``: compounded, ``(1 + total_return) ** (periods_per_year / days) - 1``; -1 when
+  the final NAV is at or below zero.
 - ``ann_vol``: sample standard deviation of daily returns times ``sqrt(periods_per_year)``.
 - ``sharpe``: mean over standard deviation of daily returns times ``sqrt(periods_per_year)``.
   Cash earns nothing in the engine, so this is the Sharpe of the return over cash only for
@@ -41,7 +42,7 @@ def metrics(res: Result, *, periods_per_year: float = 252.0) -> dict[str, float]
     per_year = periods_per_year / days
     return {
         "total_return": total,
-        "ann_return": (1 + total) ** per_year - 1,
+        "ann_return": -1.0 if total <= -1 else (1 + total) ** per_year - 1,
         "ann_vol": std * math.sqrt(periods_per_year),
         "sharpe": _ratio(_num(ret.mean()), std) * math.sqrt(periods_per_year),
         "max_drawdown": _max_drawdown(nav, res.capital),
