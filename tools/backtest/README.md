@@ -123,7 +123,7 @@ sharpe_range(res.returns, periods_per_year=260)  # {"sharpe": ..., "lo": ..., "h
 
 | name | what it gives | source |
 |---|---|---|
-| `var_es(returns, levels)` | the one-day loss not exceeded on `level` of days (`var`) and the mean loss on the days at or beyond it (`es`), as fractions of NAV, at 95%, 97.5% and 99% | empirical quantile and tail mean; Artzner et al. 1999, Acerbi and Tasche 2002 |
+| `var_es(returns, levels)` | the one-day loss not exceeded on `level` of days (`var`) and the mean loss on the worst `1 - level` share of days (`es`), as fractions of NAV, at 95%, 97.5% and 99% | empirical quantile and tail mean; Artzner et al. 1999, Acerbi and Tasche 2002 |
 | `sharpe_range(returns)` | the annualised Sharpe ratio of one pre-chosen strategy | Lo 2002 for why it needs an interval |
 | `backtest.risk.stationary_bootstrap(n)` | the resampled histories behind every range | Politis and Romano 1994 |
 
@@ -133,7 +133,8 @@ How to read it:
   in blocks of 21 days on average. It shows how far the estimate moves on histories like this
   one. It is not a bound: it cannot contain a day worse than the worst one in the run, and it is
   too narrow when volatility clusters for longer than a block.
-- `events` is the number of separate tail events behind a row (tail days more than 5 days apart).
+- `events` is the number of separate tail events behind a row (losing days in the worst share that
+  are more than 5 days apart).
   Under 20 the row says "few tail events, read the range"; under 5 it says "not enough data" and
   gives no figure. A 99% VaR needs about eight years of daily data to be unflagged.
 - `normal_var` and `normal_es` are what a normal distribution with the same mean and volatility

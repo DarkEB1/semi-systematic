@@ -29,6 +29,7 @@ def stationary_bootstrap(
 ) -> npt.NDArray[np.int64]:
     """Row indices of ``paths`` resampled histories of length n, as a paths x n array.
 
+    The stationary bootstrap of Politis and Romano (1994), with the circular wrap.
     Each history starts at a random day and continues with the next day (the last is followed
     by the first); at every step it jumps to a new random day with probability ``1 / block``.
     """
@@ -53,22 +54,24 @@ def var_es(
 ) -> pl.DataFrame:
     """One-day value at risk and expected shortfall of the losses, one row per confidence level.
 
-    ``var`` is the empirical ``level`` quantile of the losses and ``es`` the mean loss at or
-    beyond it (Acerbi and Tasche 2002), both as positive fractions of NAV, with their ranges
-    (``_lo``, ``_hi``). ``normal_var`` and ``normal_es`` are what a normal distribution with the
+    ``var`` is the empirical ``level`` quantile of the losses and ``es`` the mean of the worst
+    ``1 - level`` share of days (Acerbi and Tasche 2002; the share is rounded up to whole days),
+    both as fractions of NAV, with their ranges (``_lo``, ``_hi``). ``normal_var`` and ``normal_es`` are what a normal distribution with the
     same mean and volatility gives: a yardstick for how fat the tail is, never a risk figure.
 
-    ``events`` counts the separate tail events behind the row: days at or beyond ``var`` that are
-    more than 5 days apart. Under 20 the row is flagged in ``note``; under 5 it has no figure.
+    ``events`` counts the separate tail events behind the row: the losing days among that worst
+    share that are more than 5 days apart. Under 20 the row is flagged in ``note``; under 5 it has no figure.
     Both thresholds are this tool's defaults (ADR-0017).
     """
     loss = -_finite(returns)
     mu, sd = float(loss.mean()), float(loss.std(ddof=1))
     resampled = loss[stationary_bootstrap(loss.size, paths=paths, block=block, seed=seed)]
+    order = np.argsort(loss, kind="stable")
     rows = []
     for level in levels:
-        var = float(np.quantile(loss, level))
-        events = _events(np.flatnonzero(loss >= var))
+        k = max(1, int(np.ceil(round(loss.size * (1 - level), 9))))  # days in the worst share
+        worst = order[-k:]
+        events = _events(np.sort(worst[loss[worst] > 0]))
         z = NormalDist().inv_cdf(level)
         row: dict[str, float | int | str | None] = {
             "level": level,
@@ -84,10 +87,9 @@ def var_es(
             "note": "not enough data",
         }
         if events >= MIN_EVENTS:
+            es = np.partition(resampled, -k, axis=1)[:, -k:].mean(axis=1)
+            row |= {"var": float(np.quantile(loss, level)), "es": float(loss[worst].mean())}
             cut = np.quantile(resampled, level, axis=1)
-            tail = resampled >= cut[:, None]
-            es = (resampled * tail).sum(axis=1) / tail.sum(axis=1)
-            row |= {"var": var, "es": float(loss[loss >= var].mean())}
             row |= dict(zip(("var_lo", "var_hi"), _range(cut), strict=True))
             row |= dict(zip(("es_lo", "es_hi"), _range(es), strict=True))
             row["note"] = "few tail events, read the range" if events < FEW_EVENTS else ""
@@ -105,13 +107,18 @@ def sharpe_range(
 ) -> dict[str, float]:
     """The annualised Sharpe ratio of one pre-chosen strategy and its range (``lo``, ``hi``).
 
-    It says how far the estimate moves on histories like this one. It does not account for
-    having chosen the strategy among several: that is ``evaluate``.
+    A Sharpe ratio is an estimate with an error (Lo 2002, "The Statistics of Sharpe Ratios"); the
+    range says how far it moves on histories like this one. It does not account for having chosen
+    the strategy among several: that is ``evaluate``. Resampled histories with no volatility are
+    left out; with no volatility at all, the three figures are NaN.
     """
     r = _finite(returns)
     resampled = r[stationary_bootstrap(r.size, paths=paths, block=block, seed=seed)]
     scale = float(np.sqrt(periods_per_year))
-    lo, hi = _range(resampled.mean(axis=1) / resampled.std(axis=1, ddof=1) * scale)
+    sd = resampled.std(axis=1, ddof=1)
+    if r.std(ddof=1) == 0 or not (sd > 0).any():
+        return {"sharpe": np.nan, "lo": np.nan, "hi": np.nan}
+    lo, hi = _range(resampled.mean(axis=1)[sd > 0] / sd[sd > 0] * scale)
     return {"sharpe": float(r.mean() / r.std(ddof=1)) * scale, "lo": lo, "hi": hi}
 
 

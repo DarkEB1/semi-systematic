@@ -37,7 +37,7 @@ second step of that plan, after borrow and dividends (PR #23). No skill or loop.
 
 ## Summary
 
-Done: `var_es`, `sharpe_range` and `backtest.risk.stationary_bootstrap`, version 0.5.0, 14 tests,
+Done: `var_es`, `sharpe_range` and `backtest.risk.stationary_bootstrap`, version 0.5.0, 22 tests,
 README section, ADR-0017. Nothing was run on real data. On a simulated 20-year series (5200 days)
 `var_es` plus `sharpe_range` took 1.2 seconds and peaked at 345 MB.
 

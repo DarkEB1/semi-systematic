@@ -32,9 +32,10 @@ from it. The engine itself has to stay simple.
   (Politis and Romano 1994), mean block 21 days, 2000 histories, with the seed as an argument. It
   is called a range and never a bound: on returns whose volatility clusters it covers the truth
   less often than 90%.
-- **No figure without data.** A tail figure counts the separate tail events behind it (tail days
-  more than 5 days apart). Under 20 it is flagged; under 5 it is replaced by "not enough data".
-  The two thresholds and the block length are this tool's defaults, not from a source.
+- **No figure without data.** A tail figure counts the separate tail events behind it (losing
+  days in the worst share that are more than 5 days apart). Under 20 it is flagged; under 5 it
+  is replaced by "not enough data". The two thresholds and the block length are this tool's
+  defaults, not from a source.
 - **Sources.** Every function names where its method comes from in its docstring and in the README.
 - **Dependencies.** `numpy` and `polars` as before. `scipy` will be declared by the function that
   first needs an optimiser (the fit of a tail distribution); it is already in the lock.

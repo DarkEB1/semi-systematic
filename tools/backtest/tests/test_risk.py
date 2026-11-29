@@ -68,6 +68,44 @@ def test_too_few_events_gives_no_figure() -> None:
     assert row["normal_var"] is not None
 
 
+def losses_on(n: int, days: list[int], size: float = 0.01) -> npt.NDArray[np.float64]:
+    r = np.zeros(n)
+    r[days] = -size
+    return r
+
+
+def test_mostly_flat_run_counts_losing_days_only() -> None:
+    # 2000 days, a 3% loss every 40th: the worst 5% is 50 losses and 50 flat days.
+    table = var_es(losses_on(2000, list(range(0, 2000, 40)), 0.03), paths=200)
+    at95, at975, _ = table.rows(named=True)
+    assert at95["es"] == pytest.approx(0.015)
+    assert at95["events"] == 50
+    assert at95["note"] == ""
+    assert at975["es"] == pytest.approx(0.03)
+    assert at975["es_lo"] > 0.02  # a resampled history is judged on its own worst 2.5%
+
+
+@pytest.mark.parametrize(
+    ("n", "losses", "note"),
+    [
+        (100, 4, "not enough data"),
+        (100, 5, "few tail events, read the range"),
+        (400, 19, "few tail events, read the range"),
+        (400, 20, ""),
+    ],
+)
+def test_event_thresholds(n: int, losses: int, note: str) -> None:
+    row = var_es(losses_on(n, list(range(0, 20 * losses, 20))), levels=(0.95,), paths=50)
+    assert row["events"][0] == losses
+    assert row["note"][0] == note
+
+
+@pytest.mark.parametrize(("gap", "events"), [(5, 1), (6, 5)])
+def test_tail_days_more_than_five_apart_are_separate(gap: int, events: int) -> None:
+    row = var_es(losses_on(100, [gap * i for i in range(5)]), levels=(0.95,), paths=50)
+    assert row["events"][0] == events
+
+
 def test_adjacent_tail_days_are_one_event() -> None:
     r = np.zeros(200)
     r[100:110] = -np.arange(1, 11) / 100  # the same ten losses, on ten consecutive days
@@ -95,6 +133,15 @@ def test_sharpe_and_its_range() -> None:
     assert out["lo"] < out["sharpe"] < out["hi"]
     # iid returns: the 90% range is about +/- 1.645 * sqrt(252 / 2000) = +/- 0.58 a year.
     assert out["hi"] - out["lo"] == pytest.approx(2 * 0.58, rel=0.2)
+
+
+def test_sharpe_range_skips_histories_without_volatility() -> None:
+    r = np.zeros(500)
+    r[100:103] = [0.01, -0.005, 0.02]  # one three-day trade: many resampled histories are flat
+    out = sharpe_range(r, paths=200)
+    assert math.isfinite(out["lo"])
+    assert math.isfinite(out["hi"])
+    assert all(math.isnan(v) for v in sharpe_range(np.zeros(50), paths=20).values())
 
 
 def test_same_seed_same_range() -> None:
