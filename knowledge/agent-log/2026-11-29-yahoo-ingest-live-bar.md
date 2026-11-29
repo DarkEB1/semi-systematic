@@ -57,4 +57,4 @@ block, so it is left to its owner.
 
 ## PR
 
-Opened from branch `fix/yahoo-live-bar`.
+[#22](https://github.com/DarkEB1/semi-systematic/pull/22)
