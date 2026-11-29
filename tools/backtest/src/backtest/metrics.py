@@ -42,7 +42,7 @@ def metrics(res: Result, *, periods_per_year: float = 252.0) -> dict[str, float]
     per_year = periods_per_year / days
     return {
         "total_return": total,
-        "ann_return": (1 + total) ** per_year - 1 if total > -1 else -1.0,
+        "ann_return": -1.0 if total <= -1 else (1 + total) ** per_year - 1,
         "ann_vol": std * math.sqrt(periods_per_year),
         "sharpe": _ratio(_num(ret.mean()), std) * math.sqrt(periods_per_year),
         "max_drawdown": _max_drawdown(nav, res.capital),

@@ -54,6 +54,7 @@ def test_ann_return_compounds() -> None:
 def test_ann_return_of_a_wiped_out_book_is_minus_one() -> None:
     assert metrics(result([500.0, -100.0]))["ann_return"] == -1.0
     assert metrics(result([500.0, 0.0]))["ann_return"] == -1.0
+    assert math.isnan(metrics(result([500.0, math.nan]))["ann_return"])
 
 
 def test_periods_per_year() -> None:
