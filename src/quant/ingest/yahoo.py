@@ -89,7 +89,8 @@ def normalise(
         return SCHEMA.empty_table()
     r = results[0]
     # Bars are stamped at local midnight of the exchange (FX: Europe/London), so a UTC date is a day
-    # early in summer time. The live bar carries the fetch time, which the same zone dates correctly.
+    # early in summer time. The live bar carries the fetch time instead; it is provisional (Yahoo
+    # withdraws the ones it serves at a weekend), so only midnight bars are kept.
     tz = ZoneInfo((r.get("meta") or {}).get("exchangeTimezoneName") or "UTC")
     ts = r.get("timestamp") or []
     q = (r.get("indicators", {}).get("quote") or [{}])[0]
@@ -99,8 +100,11 @@ def normalise(
         close = (q.get("close") or [None] * len(ts))[i]
         if close is None:
             continue
-        day = dt.datetime.fromtimestamp(t, tz=tz).date()
-        if day in seen:  # yahoo sometimes repeats the live bar
+        local = dt.datetime.fromtimestamp(t, tz=tz)
+        if local.time() != dt.time.min:
+            continue
+        day = local.date()
+        if day in seen:  # yahoo sometimes repeats a day
             continue
         seen.add(day)
         rows["date"].append(day)
@@ -116,7 +120,8 @@ def normalise(
 
 
 def check_history(table: pa.Table, since: dt.date, *, client: Any, cfg: data.Settings) -> None:
-    """Refuse a replacement that loses stored symbol/date rows, before writing any partition."""
+    """Refuse a replacement that loses stored symbol/date rows, before writing any partition.
+    Stored weekend rows are live bars kept by an earlier version; FX has no weekend bar to lose."""
     prefix = f"{data.RAW}{SOURCE}/{DATASETS[0]}/"
     first = data.partition_key(prefix.rstrip("/"), year=since.year, month=since.month) + "/"
     incoming = set(zip(table["symbol"].to_pylist(), table["date"].to_pylist(), strict=True))
@@ -126,7 +131,7 @@ def check_history(table: pa.Table, since: dt.date, *, client: Any, cfg: data.Set
             continue
         old = data.read_parquet(key, client=client, cfg=cfg)
         previous = set(zip(old["symbol"].to_pylist(), old["date"].to_pylist(), strict=True))
-        missing = previous - incoming
+        missing = {(s, d) for s, d in previous - incoming if d.weekday() < 5}
         if missing:
             raise ValueError(
                 f"yahoo: incomplete replacement for {key}: {len(missing)} stored rows missing"
