@@ -15,6 +15,7 @@ dependencies = [
     "typer>=0.16",
     "brain",
     "backtest",
+    "risk",
 ]
 
 [project.optional-dependencies]
@@ -36,6 +37,7 @@ members = ["tools/*"]
 [tool.uv.sources]
 brain = { workspace = true }
 backtest = { workspace = true }
+risk = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
@@ -88,7 +90,7 @@ max-args = 10
 [tool.mypy]
 # `just check` runs `uv run mypy` over these; research notebooks are excluded on purpose.
 python_version = "3.12"
-files = ["src/quant", "tools/brain/src", "tools/backtest/src", "scripts", ".claude/skills", "dashboards/hub/pages"]
+files = ["src/quant", "tools/brain/src", "tools/backtest/src", "tools/risk/src", "scripts", ".claude/skills", "dashboards/hub/pages"]
 ignore_missing_imports = true
 check_untyped_defs = true
 warn_unused_ignores = true

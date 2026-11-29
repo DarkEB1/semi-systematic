@@ -11,6 +11,7 @@ resolution-markers = [
 members = [
     "backtest",
     "brain",
+    "risk",
     "semi-systematic",
 ]
 
@@ -851,6 +852,11 @@ wheels = [
 ]
 
 [[package]]
+name = "risk"
+version = "0.1.0"
+source = { editable = "tools/risk" }
+
+[[package]]
 name = "ruff"
 version = "0.17.3"
 source = { registry = "https://pypi.org/simple" }
@@ -943,6 +949,7 @@ dependencies = [
     { name = "pyarrow" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
+    { name = "risk" },
     { name = "typer" },
 ]
 
@@ -972,6 +979,7 @@ requires-dist = [
     { name = "pyarrow", specifier = ">=20" },
     { name = "python-dotenv", specifier = ">=1.1" },
     { name = "pyyaml", specifier = ">=6.0" },
+    { name = "risk", editable = "tools/risk" },
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = ">=1.6" },
     { name = "statsmodels", marker = "extra == 'ml'", specifier = ">=0.14" },
     { name = "typer", specifier = ">=0.16" },
