@@ -147,7 +147,7 @@ def test_normalise_drops_the_live_bar():
     """The live bar is stamped at fetch time, not exchange midnight; Yahoo withdraws it later."""
     payload = json.loads((Path(__file__).parent / "fixtures" / "yahoo_chart_bst.json").read_text())
     r = payload["chart"]["result"][0]
-    r["timestamp"].append(int(dt.datetime(2026, 7, 11, 4, 20, 22, tzinfo=dt.UTC).timestamp()))
+    r["timestamp"].append(int(dt.datetime(2026, 7, 10, 4, 20, 22, tzinfo=dt.UTC).timestamp()))
     for col in r["indicators"]["quote"][0].values():
         col.append(col[-1])
     days = yahoo.normalise(payload, "USDBRL", ingested_at=STAMP)["date"].to_pylist()
