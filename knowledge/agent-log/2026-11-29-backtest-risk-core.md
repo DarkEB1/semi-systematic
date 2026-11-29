@@ -66,4 +66,4 @@ README section, ADR-0017. Nothing was run on real data. On a simulated 20-year s
 
 ## PR
 
-To be linked.
+[#24](https://github.com/DarkEB1/semi-systematic/pull/24)
