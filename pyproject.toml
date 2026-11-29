@@ -15,6 +15,7 @@ dependencies = [
     "typer>=0.16",
     "brain",
     "backtest",
+    "book",
 ]
 
 [project.optional-dependencies]
@@ -36,6 +37,7 @@ members = ["tools/*"]
 [tool.uv.sources]
 brain = { workspace = true }
 backtest = { workspace = true }
+book = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
