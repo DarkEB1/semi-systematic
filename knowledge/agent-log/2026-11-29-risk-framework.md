@@ -33,6 +33,15 @@ loop. The tool and the dashboard page are the next task.
 - Work was done in a separate clone, because another session held the main checkout on
   `feat/backtest-drawdowns`.
 
+## Review
+
+The `reviewer` subagent held the first version. Fixed without changing a rule: the size is
+floored at zero and is zero with no edge or no cushion; the half-Kelly, twice-Kelly and overlap
+statements are marked as small-edge approximations; the loss ladder's reason is reworded; the
+ADR's ticket list matches the document. Left for @DarkEB1 because they change a rule: the "edge
+gone" row closes a winner once its gain reaches `EV` if `p` is never restated, and rounding
+confidence down makes the first step fire on noise just after entry.
+
 ## Summary
 
 Added the framework, ADR-0018 and the two PDFs. Not done: the `risk` tool and the dashboard page
@@ -53,6 +62,10 @@ the values listed under "Still to be set", which the members have to choose.
 - [knowledge/meetings/2026-11-22-weekly-updates-and-goals.md](../meetings/2026-11-22-weekly-updates-and-goals.md)
 - [knowledge/context/strategy.md](../context/strategy.md)
 - [knowledge/AGENTS.md](../AGENTS.md)
+- [knowledge/templates/context.md](../templates/context.md)
+- [knowledge/templates/decision.md](../templates/decision.md)
+- [knowledge/templates/agent-log.md](../templates/agent-log.md)
+- [knowledge/context/tags.md](../context/tags.md)
 - [dashboards/hub/README.md](../../dashboards/hub/README.md)
 - [tools/AGENTS.md](../../tools/AGENTS.md)
 

@@ -30,7 +30,7 @@ member's book and in the shared pool. In short:
   price implies, `p > p*`, after costs. The edge `p − p*` is split into premium and view.
 - Size is the Kelly size on that edge, divided by one fund-wide risk aversion `γ`, scaled by
   momentum `m` and the drawdown cushion `c`, less the overlap `β` with the book:
-  `s = m · c · s* / γ − β`. Size is the share of the book lost at the exit.
+  `s = m · c · s* / γ − β`, never below zero. Size is the share of the book lost at the exit.
 - The pool is a shared book. A member takes the trade in their own book first; the pool sizes it
   on the other members' average probability, every one of which must be above break-even. Pool
   profit and loss is shared equally.
@@ -43,8 +43,8 @@ lists them under "Still to be set", and setting them is a minutes line, not a ne
 
 ## Consequences
 
-- Every trade needs a ticket written before entry: `G`, `L`, `T`, `p`, the volatility and the
-  thesis. Tickets and positions are not stored in this public repo.
+- Every trade needs a ticket written before entry: `G`, `L`, `T`, `p`, `π` where known, the
+  volatility, the overlap with the rest of the book and the thesis. Tickets and positions are not stored in this public repo.
 - A trade entered against the trend starts at reduced size, and a book in drawdown trades smaller
   until it recovers. Both cost return when we were right early.
 - The formulas need tested code and a dashboard page before members can use them; that is the

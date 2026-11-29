@@ -108,8 +108,8 @@ gap means a bigger bet. Size is always what we lose if wrong, never notional.
 **We divide by our risk aversion, because `p` is a claim.**
 Kelly assumes our probability is right. If it is too high, full Kelly overbets, and overbetting is
 punished far harder than underbetting. So we hold `s* / γ`, where `γ` is the fund's risk aversion:
-1 is full Kelly, 2 is half. Half Kelly keeps three quarters of the growth with half the swings;
-twice Kelly grows nothing.
+1 is full Kelly, 2 is half. For a small edge, half Kelly keeps about three quarters of the growth
+with half the swings, and about twice Kelly grows nothing; a large edge is punished sooner.
 
 <!-- figure: growth -->
 
@@ -133,12 +133,15 @@ much better the rest of the book does when this trade is right than when it is w
 - An unrelated trade has `β = 0`.
 - A trade that pays when the book hurts has `β < 0` and is sized up, because it removes risk.
 
+Subtracting `β` in full is exact only while each trade is small against the book.
+
 **The size we hold.**
 
 `s = m · c · s* / γ − β`
 
 The edge sets the most we would hold. `γ` scales it to our appetite. `m` and `c` scale it to the
-evidence, and are defined in pillar 3.
+evidence, and are defined in pillar 3. The size is never below zero, and it is zero whenever there
+is no edge or the cushion is spent, whatever `β` is.
 
 <!-- figure: sizing -->
 
@@ -199,8 +202,8 @@ as the trends turn and the trade delivers. We add as the market starts to agree,
 disagrees. Confidence falls whenever the trade has done less than half of what our view predicted,
 so a trade that goes nowhere loses size with time.
 
-**Loss is the trade's alarm.** It forces reviews and does not cut size, so that what we lose at
-the exit is still `L`.
+**Loss is the trade's alarm.** It forces reviews and never cuts size itself. Cuts come only from
+momentum and the cushion, so the loss at the exit is at most the size we set.
 
 **Cushion is the book's switch.** Losses are evidence: each book, and the pool, has a maximum
 drawdown `D` and holds risk in proportion to the budget left.
