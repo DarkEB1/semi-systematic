@@ -58,4 +58,4 @@ the values listed under "Still to be set", which the members have to choose.
 
 ## PR
 
-To be linked once opened.
+[#25](https://github.com/DarkEB1/semi-systematic/pull/25)
