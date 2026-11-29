@@ -141,3 +141,35 @@ def test_summer_time_bars_keep_their_london_date():
     assert days[0] == dt.date(2026, 7, 1)
     assert all(d.weekday() < 5 for d in days)
     assert dt.date(2026, 7, 6) in days and dt.date(2026, 7, 5) not in days
+
+
+def test_normalise_drops_the_live_bar():
+    """The live bar is stamped at fetch time, not exchange midnight; Yahoo withdraws it later."""
+    payload = json.loads((Path(__file__).parent / "fixtures" / "yahoo_chart_bst.json").read_text())
+    r = payload["chart"]["result"][0]
+    r["timestamp"].append(int(dt.datetime(2026, 7, 10, 4, 20, 22, tzinfo=dt.UTC).timestamp()))
+    for col in r["indicators"]["quote"][0].values():
+        col.append(col[-1])
+    days = yahoo.normalise(payload, "USDBRL", ingested_at=STAMP)["date"].to_pylist()
+    assert days[-1] == dt.date(2026, 7, 9)
+
+
+def test_stored_weekend_row_does_not_block_the_replacement(s3, ingest_cfg, monkeypatch):
+    """A live bar stored on a Saturday (2026-11-07) is gone from every later fetch."""
+    full = yahoo.normalise(FIXTURE, "USDBRL", ingested_at=STAMP)
+    saturday = full.slice(2, 1).set_column(0, "date", pa.array([dt.date(2026, 10, 3)], pa.date32()))
+    _base.write_partitions(
+        pa.concat_tables([full, saturday]),
+        source="yahoo",
+        dataset="prices_daily",
+        cadence="daily",
+        client=s3,
+        cfg=ingest_cfg,
+    )
+    monkeypatch.setattr(data, "settings", lambda **_k: ingest_cfg)
+    monkeypatch.setattr(yahoo, "fetch", lambda *_: FIXTURE)
+    keys = yahoo.run(
+        dt.date(2026, 9, 1), symbols=[{"symbol": "USDBRL", "yahoo_symbol": "BRL=X"}], client=s3
+    )
+    stored = data.read_parquet(keys[-1], client=s3, cfg=ingest_cfg)
+    assert stored["date"].to_pylist() == [dt.date(2026, 10, 2)]
