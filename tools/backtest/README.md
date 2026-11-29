@@ -106,6 +106,43 @@ pays them. Give it prices adjusted for splits but not for dividends, with the di
 split basis: a dividend-adjusted series counts the dividend twice, and a raw close books every
 split as P&L. `Cash("SPY", dividends=None)` switches it off.
 
+## Risk of a run
+
+The risk layer reads a finished run and never touches the engine
+([ADR-0017](../../knowledge/decisions/ADR-0017-backtest-risk-layer.md)). Its functions take the
+daily returns as an array, so they also work on returns that did not come from this engine.
+
+```python
+from backtest import sharpe_range, var_es
+
+var_es(
+    res.returns
+)  # level | var | var_lo | var_hi | es | es_lo | es_hi | normal_var | normal_es | events | note
+sharpe_range(res.returns, periods_per_year=260)  # {"sharpe": ..., "lo": ..., "hi": ...}
+```
+
+| name | what it gives | source |
+|---|---|---|
+| `var_es(returns, levels)` | the one-day loss not exceeded on `level` of days (`var`) and the mean loss on the worst `1 - level` share of days (`es`), as fractions of NAV, at 95%, 97.5% and 99% | empirical quantile and tail mean; Artzner et al. 1999, Acerbi and Tasche 2002 |
+| `sharpe_range(returns)` | the annualised Sharpe ratio of one pre-chosen strategy | Lo 2002 for why it needs an interval |
+| `backtest.risk.stationary_bootstrap(n)` | the resampled histories behind every range | Politis and Romano 1994 |
+
+How to read it:
+
+- A range (`_lo`, `_hi`) is the 5th to 95th percentile of the figure over 2000 histories resampled
+  in blocks of 21 days on average. It shows how far the estimate moves on histories like this
+  one. It is not a bound: it cannot contain a day worse than the worst one in the run, and it is
+  too narrow when volatility clusters for longer than a block.
+- `events` is the number of separate tail events behind a row (losing days in the worst share that
+  are more than 5 days apart).
+  Under 20 the row says "few tail events, read the range"; under 5 it says "not enough data" and
+  gives no figure. A 99% VaR needs about eight years of daily data to be unflagged.
+- `normal_var` and `normal_es` are what a normal distribution with the same mean and volatility
+  gives. The gap to the empirical figure is the measure of the fat tail; they are never a risk
+  figure.
+- `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.
+- `seed`, `paths` and `block` are arguments; record them with the result.
+
 ## Evaluating a family of strategies
 
 The evaluation layer comes from one source: Daniel and Paleologo, "Backtesting: Evaluating
@@ -221,6 +258,6 @@ compounds on 252); a cross is shown as its two legs; one book per run (no per-me
 `uv run pytest tools/backtest/tests -q`: about 130 tests on hand-computed fixtures, no network or
 bucket. Each module has its own file; `test_weights.py` checks that a weight table and the
 equivalent hand-written `Strategy` give identical results; `test_backtest.py` pins the lecture's
-worked numbers; `test_family.py` checks that walk-forward fits cannot see the future and that
+worked numbers; `test_risk.py` checks VaR, ES and the bootstrap on series built by hand; `test_family.py` checks that walk-forward fits cannot see the future and that
 `evaluate` equals `ras_lower_bounds` on the same matrix; `test_holding.py` covers borrow and
 dividends.
