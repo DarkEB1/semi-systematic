@@ -30,6 +30,9 @@ The evaluation layer (Daniel and Paleologo, ADR-0013) works on numpy arrays: ``w
 ``ras_lower_bounds`` for a T x N score matrix of every candidate tried. ``family`` joins the two
 (ADR-0014): ``walk_forward_weights`` builds an out-of-sample weight table, ``evaluate`` haircuts
 the ``Result`` of every candidate tried.
+
+The risk layer (ADR-0017) reads a finished run: ``var_es`` and ``sharpe_range`` take
+``res.returns`` and give each figure with a bootstrap range.
 """
 
 from __future__ import annotations
@@ -51,11 +54,12 @@ from backtest.market import LookaheadError, Market, MarketView
 from backtest.metrics import metrics
 from backtest.pnl import information_coefficient, net_pnl, risk_scaled
 from backtest.result import Result
+from backtest.risk import sharpe_range, var_es
 from backtest.splits import purged_kfold, walk_forward
 from backtest.strategy import Context, Strategy
 from backtest.weights import TargetWeights, run_weights
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 __all__ = [
     "BorrowCost",
     "BpsCost",
@@ -88,8 +92,10 @@ __all__ = [
     "run_weights",
     "save_scores",
     "scores",
+    "sharpe_range",
     "sharpe_se",
     "subgaussian_lower_bounds",
+    "var_es",
     "walk_forward",
     "walk_forward_weights",
 ]
