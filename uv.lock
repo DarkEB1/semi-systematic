@@ -10,6 +10,7 @@ resolution-markers = [
 [manifest]
 members = [
     "backtest",
+    "book",
     "brain",
     "semi-systematic",
 ]
@@ -95,6 +96,21 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.0" },
     { name = "polars", specifier = ">=1.30" },
     { name = "pyarrow", specifier = ">=20" },
+]
+
+[[package]]
+name = "book"
+version = "0.1.0"
+source = { editable = "tools/book" }
+dependencies = [
+    { name = "backtest" },
+    { name = "polars" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "backtest", editable = "tools/backtest" },
+    { name = "polars", specifier = ">=1.30" },
 ]
 
 [[package]]
@@ -935,6 +951,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "backtest" },
+    { name = "book" },
     { name = "boto3" },
     { name = "brain" },
     { name = "duckdb" },
@@ -964,6 +981,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "backtest", editable = "tools/backtest" },
+    { name = "book", editable = "tools/book" },
     { name = "boto3", specifier = ">=1.38" },
     { name = "brain", editable = "tools/brain" },
     { name = "duckdb", specifier = ">=1.3" },
