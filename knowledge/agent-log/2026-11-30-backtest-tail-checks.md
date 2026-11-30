@@ -29,13 +29,14 @@ the tail fit can be trusted on a run. No skill or loop.
   least as many breaches for independent days, and its docstring says breaches cluster, so the
   figure overstates the evidence. The plan ruled out "significant" claims.
 - No bootstrap in either: they are checks on the fit and reuse its gates through `tail_fit` and
-  `tail_risk`.
+  `tail_risk`. Their notes are carried over without the parts about ranges, so a figure from
+  under 20 events stays flagged and a missing one says why (a fix from the review of the PR).
 - Left for the last part of the tail section: the three diagnostic tables (mean excess, log-log
   survival, quantiles against the fit).
 
 ## Summary
 
-Done: `tail_stability`, `tail_holdout`, version 0.10.0, 8 tests, README. The tests use series
+Done: `tail_stability`, `tail_holdout`, version 0.10.0, 11 tests, README. The tests use series
 built by hand and simulated ones with a change of regime. Nothing was run on real data.
 
 ## Files touched

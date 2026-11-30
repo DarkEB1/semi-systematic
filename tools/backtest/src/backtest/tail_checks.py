@@ -15,7 +15,7 @@ import polars as pl
 from scipy.stats import binom
 
 from backtest.risk import _finite
-from backtest.tail import _fits, tail_fit
+from backtest.tail import _NO_RANGE, _fits, _join, tail_fit
 from backtest.tail_levels import tail_risk
 
 
@@ -31,7 +31,9 @@ def tail_stability(
     ``part, start, end, days, exceedances, per_year, xi, note``. ``exceedances`` counts the days
     of the piece whose loss is beyond the threshold of the whole run (the one ``tail_fit`` uses),
     and ``per_year`` is that count per ``periods_per_year`` days. ``xi`` is the shape fitted to
-    the piece alone, at its own threshold, under the rules of ``tail_fit``.
+    the piece alone, at its own threshold, under the rules of ``tail_fit``: ``note`` says
+    why it is missing, or that it rests on under 20 separate events. ``exceedances`` and
+    ``per_year`` are missing when the whole run has no threshold to count from.
 
     A tail fit pools the whole run. If the bad days sit mostly in one piece, or the shape differs
     from piece to piece, the pooled figure describes neither (the first step of any tail
@@ -59,7 +61,7 @@ def tail_stability(
                 "exceedances": beyond,
                 "per_year": None if beyond is None else beyond / piece.size * periods_per_year,
                 "xi": fit["xi"],
-                "note": str(fit["note"]).split("; ")[0] if fit["xi"] is None else "",
+                "note": _note(fit["note"]),
             }
         )
     schema = {
@@ -90,11 +92,12 @@ def tail_holdout(
       weaker evidence than it looks; a large count still says the first part understated the
       risk of the second.
 
-    When the first part gives no fit, ``var`` and the figures after it are missing and ``note``
-    says why.
+    When the first part gives no fit, or ``level`` is out of its reach or inside its
+    threshold, ``var`` and the figures after it are missing and ``note`` says why. A ``var``
+    that rests on under 20 separate events is flagged.
     """
     r = _finite(returns)
-    cut = int(r.size * train)
+    cut = int(round(r.size * train, 9))
     if not 2 <= cut <= r.size - 1:
         raise ValueError("tail_holdout: train must leave at least two days to fit and one to test")
     row = tail_risk(r[:cut], levels=(level,), share=share, reference=(), paths=1).row(0, named=True)
@@ -106,7 +109,7 @@ def tail_holdout(
         "expected": None,
         "breaches": None,
         "chance_of_as_many": None,
-        "note": str(row["note"]).split("; ")[0],
+        "note": _note(row["note"]),
     }
     if row["gpd_var"] is None:
         return out
@@ -115,5 +118,10 @@ def tail_holdout(
         "expected": test.size * (1 - level),
         "breaches": breaches,
         "chance_of_as_many": float(binom.sf(breaches - 1, test.size, 1 - level)),
-        "note": "",
     }
+
+
+def _note(note: object) -> str:
+    """A note of ``tail_fit`` or ``tail_risk`` without what concerns their ranges: none is given here."""
+    kept = [part.replace(", read the range", "") for part in str(note).split("; ")]
+    return _join(*(part for part in kept if part != _NO_RANGE))

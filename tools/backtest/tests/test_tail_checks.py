@@ -104,3 +104,36 @@ def test_holdout_without_a_fit_and_with_bad_arguments() -> None:
     for train in (0.0, 1.0, 0.001):
         with pytest.raises(ValueError, match="train"):
             tail_holdout(r, train=train)
+
+
+def test_a_figure_from_few_events_is_flagged() -> None:
+    r = 0.01 * np.random.default_rng(0).standard_t(4, 400)  # 15 separate events per half
+    table = tail_stability(r)
+    assert table["xi"].null_count() == 0
+    assert table["note"].to_list() == ["few tail events"] * 2
+    out = tail_holdout(r)
+    assert out["var"] is not None
+    assert out["note"] == "few tail events"
+
+
+def test_holdout_says_why_a_level_has_no_figure() -> None:
+    r = 0.01 * np.random.default_rng(0).standard_t(4, 400)
+    far = tail_holdout(r, level=0.9999)
+    assert far["var"] is None
+    assert far["note"] == "few tail events; beyond ten times the length of the run: no figure"
+    near = tail_holdout(r, level=0.9)
+    assert near["note"] == "few tail events; inside the threshold of the fit: no figure"
+    long = 0.01 * np.random.default_rng(0).standard_t(4, 4000)
+    assert tail_holdout(long, level=0.9)["note"] == "inside the threshold of the fit: no figure"
+    assert tail_holdout(long)["note"] == ""
+
+
+def test_share_and_train_are_used_as_given() -> None:
+    r = 0.01 * np.random.default_rng(1).standard_t(4, 4000)
+    table = tail_stability(r, share=0.05)
+    assert table["exceedances"].sum() == 200
+    assert table["xi"][0] == tail_fit(r[:2000], share=0.05, paths=1)["xi"]
+    out = tail_holdout(r, share=0.05)
+    assert out["var"] == tail_risk(r[:2000], levels=(0.99,), share=0.05, paths=1)["gpd_var"][0]
+    assert out["var"] != tail_holdout(r)["var"]
+    assert tail_holdout(r[:100], train=0.29)["train_days"] == 29  # 100 * 0.29 is 28.999...
