@@ -63,4 +63,4 @@ known tail and a direct simulation. Nothing was run on real data.
 
 ## PR
 
-To be linked.
+[#30](https://github.com/DarkEB1/semi-systematic/pull/30)
