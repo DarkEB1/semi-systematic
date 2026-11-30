@@ -6,8 +6,9 @@ import math
 
 import numpy as np
 import pytest
-from backtest import gpd_fit, tail_fit, tail_thresholds
+from backtest import future_worst, gpd_fit, tail_fit, tail_risk, tail_thresholds, var_es
 from backtest.tail import _nll
+from backtest.tail_levels import _ends, _scale, _var_es
 from scipy.stats import genpareto
 
 AT_LIMIT = "the fit ran to its limit (losses capped or tied, or too few tail days): no figure"
@@ -217,3 +218,170 @@ def test_tail_thresholds_follow_the_event_rules() -> None:
     assert table["xi"][1] is not None
     six = tail_thresholds(_spread(LOSSES, 57), counts=(6,))
     assert (six["events"][0], six["note"][0]) == (6, "few tail events")
+
+
+def test_var_and_es_formulas_by_hand() -> None:
+    var, es = _var_es(0.25, 0.02, 0.5, 0.01)  # one exceedance in four passes the level
+    assert (float(var), float(es)) == (pytest.approx(0.04), pytest.approx(0.08))
+    var, es = _var_es(0.25, 0.02, 0.0, 0.01)  # the exponential tail
+    assert float(var) == pytest.approx(0.02 + 0.01 * math.log(4))
+    assert float(es) == pytest.approx(float(var) + 0.01)
+    assert float(_var_es(0.25, 0.02, 1e-7, 0.01)[0]) == pytest.approx(float(var), rel=1e-5)
+    assert math.isinf(float(_var_es(0.25, 0.02, 1.0, 0.01)[1]))  # no mean from xi = 1
+    assert _var_es(0.25, np.array([0.02, 0.02]), np.array([0.5, 0.0]), 0.01)[0].tolist() == (
+        pytest.approx([0.04, 0.02 + 0.01 * math.log(4)])
+    )
+
+
+def test_scale_with_a_given_shape() -> None:
+    x = np.sort(np.random.default_rng(0).exponential(0.01, 500))
+    assert _scale(x, 0.0) == pytest.approx(x.mean(), rel=1e-4)  # the exponential fit is the mean
+    assert _scale(x, 0.33) < _scale(x, 0.0)
+
+
+def test_tail_risk_on_an_exact_pareto_tail() -> None:
+    table = tail_risk(_pareto_losses(0.3, 50000, 0), paths=2)
+    for row in table.iter_rows(named=True):
+        true_var = 0.001 * (1 - row["level"]) ** -0.3
+        assert row["gpd_var"] == pytest.approx(true_var, rel=0.04)
+        assert row["gpd_es"] == pytest.approx(true_var / 0.7, rel=0.06)
+        assert row["empirical_var"] == pytest.approx(true_var, rel=0.06)
+
+
+def test_tail_risk_columns_on_a_short_fat_tailed_run() -> None:
+    r = 0.01 * np.random.default_rng(5).standard_t(3, 400)
+    table = tail_risk(r, paths=100)
+    assert table.columns[-3:] == ["var_xi_0.25", "var_xi_0.33", "note"]
+    far = table.row(2, named=True)
+    assert (far["level"], far["empirical_var"], far["empirical_es"]) == (0.999, None, None)
+    assert far["gpd_var_lo"] < far["gpd_var"] < far["gpd_var_hi"]
+    assert far["gpd_es"] > far["gpd_var"] > table["gpd_var"][1] > table["gpd_var"][0]
+    assert far["gpd_var"] > -r.min() * 0.99  # not capped at the worst day of the run
+    plain = var_es(r, levels=(0.975, 0.99, 0.999), paths=2)
+    assert table["normal_es"].to_list() == plain["normal_es"].to_list()
+    assert table["empirical_var"].to_list() == plain["var"].to_list()
+    assert table["empirical_var"].is_null().to_list() == [False, True, True]  # four days at 99%
+
+
+def test_reference_shapes_read_heavier_than_a_thin_fit() -> None:
+    r = np.random.default_rng(3).normal(0.0, 0.01, 3000)
+    far = tail_risk(r, paths=2).row(2, named=True)
+    assert far["gpd_var"] < far["var_xi_0.25"] < far["var_xi_0.33"]
+    other = tail_risk(r, levels=(0.999,), reference=(0.5,), paths=2)
+    assert other["var_xi_0.5"][0] > far["var_xi_0.33"]
+
+
+def test_tail_risk_refuses_levels_out_of_reach() -> None:
+    r = np.random.default_rng(3).normal(0.0, 0.01, 600)
+    table = tail_risk(r, levels=(0.5, 0.99, 0.9999), paths=2)
+    notes = [note.split("; ")[0] for note in table["note"]]
+    assert notes[0] == "inside the threshold of the fit: no figure"
+    assert notes[2] == "beyond ten times the length of the run: no figure"
+    assert table["gpd_var"].is_null().to_list() == [True, False, True]
+
+
+def test_tail_risk_without_a_fit_keeps_the_note_and_the_yardsticks() -> None:
+    r = np.full(200, 0.001)
+    r[::8] = -0.02
+    r[[0, 48, 96, 144]] = [-0.03, -0.025, -0.04, -0.022]
+    table = tail_risk(r, paths=2)
+    assert table["note"].to_list() == [AT_LIMIT] * 3
+    assert table["gpd_var"].null_count() == 3
+    assert table["var_xi_0.25"].null_count() == 3
+    assert table["normal_var"].null_count() == 0
+    assert tail_risk(np.full(50, 0.001), paths=2)["note"].to_list() == ["not enough data"] * 3
+
+
+def test_expected_shortfall_is_missing_for_an_infinite_mean() -> None:
+    row = tail_risk(_pareto_losses(1.3, 5000, 0), levels=(0.99,), paths=2).row(0, named=True)
+    assert row["gpd_var"] is not None
+    assert row["gpd_es"] is None
+
+
+def test_future_worst_against_a_simulation() -> None:
+    r = -0.01 * np.random.default_rng(1).standard_t(4, 5000)
+    out = future_worst(r, paths=100)
+    assert out["worst_day"] == pytest.approx(-r.min())
+    assert out["chance_of_new_worst"] == pytest.approx(252 / 5252)
+    largest = 0.01 * np.random.default_rng(2).standard_t(4, (20000, 252)).max(axis=1)
+    assert out["median"] == pytest.approx(np.median(largest), rel=0.12)
+    assert out["p95"] == pytest.approx(np.quantile(largest, 0.95), rel=0.15)
+    assert out["median_lo"] < out["median"] < out["median_hi"]  # type: ignore[operator]
+    assert out["p95_lo"] < out["p95"] < out["p95_hi"]  # type: ignore[operator]
+    assert out["note"] == ""
+
+
+def test_future_worst_refuses_what_the_run_cannot_reach() -> None:
+    r = 0.01 * np.random.default_rng(5).standard_t(3, 400)
+    year = future_worst(r, paths=20)  # the 95th percentile is a once-in-4913-days loss
+    assert year["median"] is not None
+    assert year["p95"] is None
+    assert "p95 beyond ten times the length of the run: no figure" in str(year["note"])
+    week = future_worst(r, horizon=5, paths=20)
+    assert (week["median"], week["p95"] is None) == (None, False)
+    assert "median inside the threshold of the fit: no figure" in str(week["note"])
+    none = future_worst(np.full(50, 0.001), paths=2)
+    assert (none["worst_day"], none["median"], none["note"]) == (-0.001, None, "not enough data")
+
+
+def test_levels_follow_the_fit_at_another_share() -> None:
+    r = -0.01 * np.random.default_rng(1).standard_t(4, 4000)
+    fit = tail_fit(r, share=0.05, paths=2)
+    u, xi, beta = fit["threshold"], fit["xi"], fit["beta"]
+    assert fit["exceedances"] == 200
+    assert u == pytest.approx(np.sort(-r)[-201])  # 200 days lie beyond it
+    row = tail_risk(r, levels=(0.99,), share=0.05, reference=(0.25,), paths=2).row(0, named=True)
+    var = u + beta / xi * ((0.01 * 4000 / 200) ** -xi - 1)  # type: ignore[operator]
+    assert row["gpd_var"] == pytest.approx(var)
+    assert row["gpd_es"] == pytest.approx((var + beta - xi * u) / (1 - xi))  # type: ignore[operator]
+    scale = _scale(np.sort(-r)[-200:] - u, 0.25)
+    assert row["var_xi_0.25"] == pytest.approx(u + scale / 0.25 * (0.2**-0.25 - 1))
+    median = future_worst(r, share=0.05, horizon=100, paths=2)["median"]
+    ratio = math.log(2) * 4000 / (200 * 100)
+    assert median == pytest.approx(u + beta / xi * (ratio**-xi - 1))  # type: ignore[operator]
+
+
+def test_ranges_come_from_the_resampled_fits() -> None:
+    r = -0.01 * np.random.default_rng(1).standard_t(4, 3000)
+    row = tail_risk(r, levels=(0.999,), paths=100).row(0, named=True)
+    other = tail_risk(r, levels=(0.999,), paths=100, seed=1).row(0, named=True)
+    assert row["gpd_var_hi"] != other["gpd_var_hi"]
+    assert row["gpd_var"] == other["gpd_var"]
+    assert row["gpd_es_lo"] > row["gpd_var_lo"]
+    assert row["gpd_es_hi"] > row["gpd_var_hi"]
+    assert (
+        row["gpd_var_hi"] - row["gpd_var_lo"] > 0.2 * row["gpd_var"]
+    )  # far wider than the threshold moves
+
+
+def test_ends_with_infinite_draws() -> None:
+    assert _ends(np.arange(101.0)) == (pytest.approx(5.0), pytest.approx(95.0))
+    draws = np.r_[np.arange(90.0), np.full(11, np.inf)]
+    assert _ends(draws) == (5.0, math.inf)
+    assert _ends(np.r_[np.arange(98.0), np.full(3, np.inf)]) == (5.0, 95.0)
+    heavy = -0.001 * (1 + np.random.default_rng(0).pareto(1 / 0.9, 3000))
+    row = tail_risk(heavy, levels=(0.99,), paths=100).row(0, named=True)
+    assert row["gpd_es_lo"] is not None  # many histories have no mean: no upper end
+    assert row["gpd_es_hi"] is None
+
+
+def test_the_gates_are_decided_by_the_level_not_by_rounding() -> None:
+    r = np.random.default_rng(3).normal(0.0, 0.01, 1000)
+    for share in (0.10, 0.05, 0.025):
+        note = tail_risk(r, levels=(1 - share,), share=share, paths=2)["note"][0]
+        assert "inside the threshold of the fit: no figure" in note
+    reach = tail_risk(r, levels=(0.9998, 0.9999, 1 - 1 / 10500), paths=2)
+    assert reach["gpd_var"].is_null().to_list() == [False, False, True]  # ten times 1000 days
+
+
+def test_bad_arguments() -> None:
+    r = np.random.default_rng(3).normal(0.0, 0.01, 1000)
+    for reference in ((2.5,), (0.25, -0.6)):
+        with pytest.raises(ValueError, match="reference shape"):
+            tail_risk(r, reference=reference, paths=2)
+    for horizon in (0, -5):
+        with pytest.raises(ValueError, match="horizon"):
+            future_worst(r, horizon=horizon, paths=2)
+    empty = tail_risk(r, levels=(), paths=2)
+    assert (empty.height, empty.columns[0], empty.columns[-1]) == (0, "level", "note")
+    assert tail_risk(r, reference=(), paths=2).columns[-2:] == ["gpd_es_hi", "note"]

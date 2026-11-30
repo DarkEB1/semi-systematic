@@ -18,7 +18,14 @@ import numpy.typing as npt
 import polars as pl
 from scipy.optimize import minimize
 
-from backtest.risk import FEW_EVENTS, MIN_EVENTS, _events, _finite, _range, stationary_bootstrap
+from backtest.risk import (
+    FEW_EVENTS,
+    MIN_EVENTS,
+    _events,
+    _finite,
+    _range,
+    stationary_bootstrap,
+)
 
 Array = npt.NDArray[np.float64]
 
@@ -114,14 +121,10 @@ def tail_fit(
     xi, beta, hill = fit
     note = "few tail events, read the range" if events < FEW_EVENTS else ""
     out |= {"xi": xi, "beta": beta, "hill": hill, "note": note}
-    draws = []
-    for idx in stationary_bootstrap(loss.size, paths=paths, block=block, seed=seed):
-        resampled = np.sort(loss[idx])
-        if _fits(resampled, k) and (draw := _fit(resampled, k)) is not None:
-            draws.append(draw[0])
-    if len(draws) < MIN_PATHS * paths:
-        return out | {"note": "; ".join(filter(None, (note, _NO_RANGE)))}
-    lo, hi = _range(np.array(draws))
+    draws = _draws(loss, k, paths=paths, block=block, seed=seed)
+    if draws is None:
+        return out | {"note": _join(note, _NO_RANGE)}
+    lo, hi = _range(draws[:, 1])
     return out | {"xi_lo": lo, "xi_hi": hi}
 
 
@@ -159,6 +162,20 @@ def tail_thresholds(
         "note": pl.String,
     }
     return pl.DataFrame(rows, schema=schema, orient="row")
+
+
+def _draws(loss: Array, k: int, *, paths: int, block: float, seed: int) -> Array | None:
+    """``(threshold, xi, beta)`` of each resampled history; None if too few of them give a fit."""
+    rows = []
+    for idx in stationary_bootstrap(loss.size, paths=paths, block=block, seed=seed):
+        resampled = np.sort(loss[idx])
+        if _fits(resampled, k) and (draw := _fit(resampled, k)) is not None:
+            rows.append((resampled[-k - 1], draw[0], draw[1]))
+    return np.array(rows) if len(rows) >= MIN_PATHS * paths else None
+
+
+def _join(*notes: str) -> str:
+    return "; ".join(filter(None, notes))
 
 
 def _nll(xi: float, beta: float, x: Array) -> float:
