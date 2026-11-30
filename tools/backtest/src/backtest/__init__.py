@@ -31,8 +31,8 @@ The evaluation layer (Daniel and Paleologo, ADR-0013) works on numpy arrays: ``w
 (ADR-0014): ``walk_forward_weights`` builds an out-of-sample weight table, ``evaluate`` haircuts
 the ``Result`` of every candidate tried.
 
-The risk layer (ADR-0017) reads a finished run: ``var_es`` and ``sharpe_range`` take
-``res.returns`` and give each figure with a bootstrap range.
+The risk layer (ADR-0017) reads a finished run: ``var_es``, ``sharpe_range``,
+``drawdowns`` and ``drawdown_risk`` take ``res.returns``.
 """
 
 from __future__ import annotations
@@ -54,12 +54,12 @@ from backtest.market import LookaheadError, Market, MarketView
 from backtest.metrics import metrics
 from backtest.pnl import information_coefficient, net_pnl, risk_scaled
 from backtest.result import Result
-from backtest.risk import sharpe_range, var_es
+from backtest.risk import drawdown_risk, drawdowns, sharpe_range, var_es
 from backtest.splits import purged_kfold, walk_forward
 from backtest.strategy import Context, Strategy
 from backtest.weights import TargetWeights, run_weights
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 __all__ = [
     "BorrowCost",
     "BpsCost",
@@ -78,6 +78,8 @@ __all__ = [
     "TargetWeights",
     "annualize",
     "block_means",
+    "drawdown_risk",
+    "drawdowns",
     "evaluate",
     "information_coefficient",
     "load_scores",
