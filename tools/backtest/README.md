@@ -275,6 +275,35 @@ worst_day | worst_drawdown | note`, one row per label.
   five the row is noted "few episodes".
 - `worst_drawdown` is taken inside one episode; a fall that spans two episodes is not joined up.
 
+### Under different assumptions
+
+```python
+from backtest import break_even_cost, compare
+
+runs = {
+    "base": run(strategy, market, costs=BpsCost(5)),
+    "costs x2": run(strategy, market, costs=BpsCost(10)),
+    "costs x3": run(strategy, market, costs=BpsCost(15)),
+    "no costs": run(strategy, market),
+    "fill next close": run(strategy, market, costs=BpsCost(5), delay=1),
+}
+compare(runs)  # variant | total_return | ann_return | ... | return_change | sharpe_change
+break_even_cost(runs["base"])  # {"multiple": ..., "lo": ..., "hi": ..., "note": ...}
+```
+
+- An assumption is something the idea does not choose: the cost level, the borrow fee, the fill
+  delay, dividends in or out of the market. The experiment re-runs once per assumption; `compare`
+  puts the runs in one table against the first (or `base=`).
+- `break_even_cost` is the P&L before costs over the costs paid (trading costs and borrow fees
+  together), with the usual range: under 2, a doubling of every cost takes the whole result.
+  It holds the positions fixed. For fixed sizes a re-run at the multiple ends flat; for a run
+  sized from its NAV (`run_weights`) it is a first reading that can be tens of percent off in
+  either direction, so re-run at the multiple to check it.
+- These runs are stress tests of one idea, not candidates, and stay out of the haircut below on
+  one condition: the assumption you report was fixed before the runs. If you pick the run to
+  report by its result (the better of `delay=0` and `delay=1`, say), they are candidates and
+  belong in `evaluate`, like any change of parameter, universe or signal.
+
 ## Evaluating a family of strategies
 
 The evaluation layer comes from one source: Daniel and Paleologo, "Backtesting: Evaluating

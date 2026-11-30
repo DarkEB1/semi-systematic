@@ -38,7 +38,8 @@ so do ``tail_fit`` and ``tail_thresholds``, which fit the shape of the loss tail
 ``tail_stability``, ``tail_holdout`` and ``tail_diagnostics``, which check the fit.
 ``worst_days``, ``drawdown_breakdown`` and ``exposure`` take ``res`` and say which positions
 and causes made the losses. ``by_regime`` splits the returns by a label per day (``calendar_years``,
-``date_windows``, ``vol_regimes`` or the caller's own).
+``date_windows``, ``vol_regimes`` or the caller's own). ``compare`` puts runs under different
+assumptions side by side and ``break_even_cost`` gives the cost multiple a run survives.
 """
 
 from __future__ import annotations
@@ -68,9 +69,10 @@ from backtest.strategy import Context, Strategy
 from backtest.tail import gpd_fit, tail_fit, tail_thresholds
 from backtest.tail_checks import tail_diagnostics, tail_holdout, tail_stability
 from backtest.tail_levels import future_worst, tail_risk
+from backtest.variants import break_even_cost, compare
 from backtest.weights import TargetWeights, run_weights
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 __all__ = [
     "BorrowCost",
     "BpsCost",
@@ -89,8 +91,10 @@ __all__ = [
     "TargetWeights",
     "annualize",
     "block_means",
+    "break_even_cost",
     "by_regime",
     "calendar_years",
+    "compare",
     "date_windows",
     "drawdown_breakdown",
     "drawdown_risk",
