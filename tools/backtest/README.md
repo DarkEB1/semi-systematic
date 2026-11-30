@@ -177,9 +177,11 @@ How to read it:
   separate tail events, which a run of a few hundred days reaches only if its bad days are
   spread out. The search keeps `xi` between -0.5 and 2; when it ends at a limit there is no
   figure and the note says so. That happens when the losses stop at a ceiling (a stop-loss, a
-  floor on the return), when many of the fitted days equal the threshold, and often when there
-  are fewer than about 100 tail days, whatever the true tail. There is no range when fewer than
-  90% of the resampled histories give a fit inside the limits.
+  floor on the return) and sometimes when there are fewer than about 30 tail days, mostly for
+  thin tails. There is no figure either when more than 5% of the fitted days equal the
+  threshold (a stop level, rounded returns), because tied days pull `xi` up. The range leaves
+  out resampled histories that give no fit, and is not given when they are more than 2% of all.
+  In practice a range needs about 1000 days, fewer for a heavy tail.
 - `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.
 - `seed`, `paths` and `block` are arguments; record them with the result.
 

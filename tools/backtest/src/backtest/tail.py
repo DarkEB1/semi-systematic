@@ -24,7 +24,8 @@ Array = npt.NDArray[np.float64]
 
 XI_FLOOR = -0.5  # below this the likelihood fit is not regular (Smith 1985); the search stops here
 XI_CEILING = 2.0  # from 1 the mean loss is infinite; beyond this the search is chasing ties
-MIN_PATHS = 0.9  # a range needs this share of the resampled histories to have a tail to fit
+MIN_PATHS = 0.98  # a range needs this share of the resampled histories to give a fit
+MAX_TIED = 0.05  # more than this share of the fitted days equal to the threshold: no fit
 
 _AT_LIMIT = "the fit ran to its limit (losses capped or tied, or too few tail days): no figure"
 _NO_RANGE = "too few resampled histories can be fitted: no range"
@@ -76,14 +77,15 @@ def tail_fit(
       suits ``xi > 0`` and it is biased upwards when the threshold is too low; a wide gap to
       ``xi`` says the threshold matters, so read ``tail_thresholds``.
 
-    ``note`` says when a figure is missing or weak. There is no fit under 5 events, when the
-    threshold is not a loss, or when the search ends at a limit of ``xi`` (-0.5 or 2): the
-    losses stop at a ceiling (a stop-loss, a floor), many fitted days equal the threshold, or
-    the tail days are too few to tell, which is common under about 100 of them. Under 20 events
-    the fit is flagged. There is no range when fewer than 90% of the resampled histories give a
-    fit inside the limits. The 90th percentile threshold follows McNeil and Frey (2000); the
-    limits and the 90% are this tool's defaults. The range refits every history, which takes a
-    few seconds on a 20-year run.
+    ``note`` says when a figure is missing or weak. There is no fit under 5 events or when the
+    threshold is not a loss. There is none either when more than 5% of the fitted days equal
+    the threshold (a stop-loss level, rounded returns: tied days pull ``xi`` up), or when the
+    search ends at a limit of ``xi`` (-0.5 or 2) or at a vanishing ``beta``: the losses stop at
+    a ceiling, or the tail days are too few to tell, which happens mostly under about 30 of
+    them and for thin tails. Under 20 events the fit is flagged. The range leaves out resampled
+    histories that give no fit, and is not given when they are more than 2% of all. The 90th
+    percentile threshold follows McNeil and Frey (2000); the limits, the 5% and the 2% are this
+    tool's defaults. The range refits every history, which takes a few seconds on a 20-year run.
     """
     loss = -_finite(returns)
     k = max(2, int(np.ceil(round(loss.size * share, 9))))
@@ -105,7 +107,7 @@ def tail_fit(
     out |= {"threshold": float(loss[order[-k - 1]]), "exceedances": k, "events": events}
     if events < MIN_EVENTS:
         return out
-    fit = _fit(loss[order], k)
+    fit = None if _tied(loss[order], k) else _fit(loss[order], k)
     if fit is None:
         return out | {"note": _AT_LIMIT}
     xi, beta, hill = fit
@@ -130,8 +132,8 @@ def tail_thresholds(
     The choice of threshold can move ``xi`` more than sampling error does (Coles 2001, "An
     Introduction to Statistical Modeling of Extreme Values", section 4.3). A shape that is
     stable across the rows can be trusted; one that drifts cannot, whatever its range says.
-    A row follows the rules of ``tail_fit``: no fit under 5 events or at a limit of the search,
-    a flag under 20 events. A count the run cannot support (no losses that deep) has no row.
+    A row follows the rules of ``tail_fit``: no fit under 5 events, with tied days or at a limit
+    of the search, and a flag under 20 events. A count the run cannot support (no losses that deep) has no row.
     """
     loss = -_finite(returns)
     order = np.argsort(loss, kind="stable")
@@ -140,7 +142,8 @@ def tail_thresholds(
         if k < 2 or not _fits(loss[order], k):
             continue
         events = _events(np.sort(order[-k:]))
-        fit = _fit(loss[order], k) if events >= MIN_EVENTS else None
+        enough = events >= MIN_EVENTS and not _tied(loss[order], k)
+        fit = _fit(loss[order], k) if enough else None
         note = "not enough data" if events < MIN_EVENTS else _AT_LIMIT
         if fit is not None:
             note = "few tail events" if events < FEW_EVENTS else ""
@@ -173,6 +176,11 @@ def _nll(xi: float, beta: float, x: Array) -> float:
 def _fits(ordered: Array, k: int) -> bool:
     """Whether the ``k`` largest of losses sorted ascending sit above a threshold that is a loss."""
     return k < ordered.size and ordered[-k - 1] > 0 and ordered[-1] > ordered[-k - 1]
+
+
+def _tied(ordered: Array, k: int) -> bool:
+    """Whether too many of the ``k`` largest losses equal the threshold for a fit to mean anything."""
+    return bool((ordered[-k:] == ordered[-k - 1]).mean() > MAX_TIED)
 
 
 def _fit(ordered: Array, k: int) -> tuple[float, float, float] | None:

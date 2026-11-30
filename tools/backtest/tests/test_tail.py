@@ -149,6 +149,20 @@ def test_tail_fit_gives_no_figure_when_fitted_days_tie_with_the_threshold() -> N
     assert gpd_fit([0.0, 0.01])[0] == pytest.approx(2.0, abs=1e-3)  # at the limit: not a fit
 
 
+def test_tail_fit_gives_no_figure_with_a_minority_of_tied_days() -> None:
+    r = np.full(200, 0.001)
+    r[::8] = -0.02  # 25 days at a 2% stop
+    gaps = -0.01 * np.log(1 - (np.arange(16) + 0.5) / 16)  # 16 of them gap through
+    r[np.arange(0, 128, 8)] = -0.02 - gaps
+    out = tail_fit(r, paths=10)  # 20 fitted days, 4 of them at the stop
+    assert (out["xi"], out["note"]) == (None, AT_LIMIT)
+    table = tail_thresholds(r, counts=(16, 20))
+    assert table["xi"][0] == pytest.approx(gpd_fit(gaps)[0])  # no tied day among the worst 16
+    assert (table["xi"][1], table["note"][1]) == (None, AT_LIMIT)
+    rounded = np.round(np.random.default_rng(1026).normal(0.0, 0.01, 5000), 3)
+    assert tail_fit(rounded, paths=10)["note"] == AT_LIMIT
+
+
 def test_a_short_run_can_reach_the_limit_without_a_ceiling() -> None:
     short = 0.01 * np.random.default_rng(20).standard_t(4, 250)  # fat-tailed, 25 tail days
     assert tail_fit(short, paths=2)["note"] == AT_LIMIT

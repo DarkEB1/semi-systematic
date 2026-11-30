@@ -36,8 +36,10 @@ tail. No skill or loop.
   either limit gives no figure and a note. The note does not assert a ceiling: on a short run
   (under about 100 tail days) an uncapped sample often reaches -0.5 too, and the upper limit is
   reached when many fitted days equal the threshold. Resampled histories fitted at a limit do
-  not count towards the range. The upper limit and the rule that a range needs 90% of the
-  resampled histories are defaults of this tool. Both came out of
+  not count towards the range, and a range is given only when they are under 2% of all, so an
+  end of the range is never far from the percentile it claims. No figure either when more than
+  5% of the fitted days equal the threshold: tied days pull `xi` up well before the search
+  reaches a limit. The upper limit, the 5% and the 2% are defaults of this tool. Both came out of
   the review of the PR, as did a starting point the largest excess is always possible under.
 - `tail_thresholds` counts events and applies the same two gates as `tail_fit`.
 - The fit is unconditional. Filtering volatility first is on the "available later" list of the
@@ -47,7 +49,7 @@ tail. No skill or loop.
 
 ## Summary
 
-Done: `gpd_fit`, `tail_fit`, `tail_thresholds`, version 0.8.0, `scipy` declared, 18 tests,
+Done: `gpd_fit`, `tail_fit`, `tail_thresholds`, version 0.8.0, `scipy` declared, 19 tests,
 README. The tests use samples with a known tail shape. Nothing was run on real data.
 
 ## Files touched
