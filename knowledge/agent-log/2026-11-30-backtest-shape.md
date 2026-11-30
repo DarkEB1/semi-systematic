@@ -59,4 +59,4 @@ Done: `shape`, `worst_periods`, version 0.7.0, 5 tests, README. Nothing was run 
 
 ## PR
 
-To be linked.
+[#28](https://github.com/DarkEB1/semi-systematic/pull/28)
