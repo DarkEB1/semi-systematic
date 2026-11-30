@@ -115,7 +115,7 @@ daily returns as an array, so they also work on returns that did not come from t
 ```python
 from backtest import drawdown_risk, drawdowns, shape, sharpe_range, var_es, worst_periods
 from backtest import future_worst, tail_fit, tail_risk, tail_thresholds
-from backtest import tail_holdout, tail_stability
+from backtest import tail_diagnostics, tail_holdout, tail_stability
 
 var_es(
     res.returns
@@ -133,6 +133,7 @@ tail_risk(res.returns)  # level | empirical_var | ... | gpd_var | gpd_es | var_x
 future_worst(res.returns)  # worst_day, chance_of_new_worst, median, p95 and their ranges
 tail_stability(res.returns)  # part | start | end | days | exceedances | per_year | xi | note
 tail_holdout(res.returns)  # train_days, test_days, var, expected, breaches, chance_of_as_many
+tail_diagnostics(res.returns)  # {"fit", "mean_excess", "survival", "quantiles"}: tables to plot
 ```
 
 | name | what it gives | source |
@@ -149,6 +150,7 @@ tail_holdout(res.returns)  # train_days, test_days, var, expected, breaches, cha
 | `future_worst(returns, horizon=252)` | the worst day of the run, the chance that the next year holds a worse one, and the median and 95th percentile of the largest loss of the next year | records of an exchangeable sequence and the Poisson-GPD model: Embrechts, Kluppelberg and Mikosch 1997, chapter 6; Coles 2001, 4.3.3 |
 | `tail_stability(returns, parts=2)` | per consecutive part of the run: the days beyond the threshold of the whole run, their rate per year, and the shape fitted to the part alone | Embrechts, Kluppelberg and Mikosch 1997, chapter 6 (check stationarity before fitting) |
 | `tail_holdout(returns, level=0.99)` | the value at risk fitted on the first half and the number of days of the second half that lost more, against the number expected | Kupiec 1995 for the count |
+| `tail_diagnostics(returns)` | four tables: the fit, the mean excess over each threshold, the share of days beyond each fitted loss with the fitted curve, and the fitted against the observed quantiles | the standard plots of Embrechts, Kluppelberg and Mikosch 1997, 6.2, and Coles 2001, 4.3 |
 | `gpd_fit(excess)` | the maximum-likelihood fit itself, for any excesses, with `xi` kept between -0.5 and 2 | Hosking and Wallis 1987 for the starting point; Smith 1985 for the lower limit |
 | `backtest.risk.stationary_bootstrap(n)` | the resampled histories behind every range | Politis and Romano 1994 |
 
@@ -209,6 +211,11 @@ How to read it:
   risk of the first far more often than expected, the first half understated the risk. Both
   describe and neither tests: bad days cluster, so `chance_of_as_many` overstates the
   evidence.
+- Plot the tables of `tail_diagnostics` before quoting a tail figure. `mean_excess` against
+  `threshold`: a rising straight line is a heavy tail, a flat one an exponential tail, and the
+  fit is sound from where the line becomes straight. `survival` on two log scales: the fitted
+  curve should run through the points. `quantiles`: points off the diagonal at the top mean
+  the fit misses the largest losses. A fit these contradict is wrong, whatever its range.
 - `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.
 - `seed`, `paths` and `block` are arguments; record them with the result.
 

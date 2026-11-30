@@ -180,7 +180,7 @@ def _base(returns: Array, share: float) -> tuple[int, tuple[float, float] | None
 
 
 def _var_es(
-    ratio: float, u: Array | float, xi: Array | float, beta: Array | float
+    ratio: Array | float, u: Array | float, xi: Array | float, beta: Array | float
 ) -> tuple[Array, Array]:
     """The loss passed with chance ``ratio`` once past ``u``, and the mean loss beyond it."""
     xi = np.asarray(xi, dtype=np.float64)
