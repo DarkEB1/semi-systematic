@@ -28,11 +28,14 @@ a tail fit. No skill or loop.
 - The mean excess is given over the worst `2 * exceedances` days, so the reader sees both sides
   of the threshold the fit uses, down to five days per threshold. Both numbers are defaults of
   this tool.
+- The mean excess has one row per distinct threshold, counting only the days strictly beyond
+  it; tied losses (a stop level, rounded returns) otherwise repeat a threshold with too low a
+  figure. This came out of the review of the PR.
 - No ranges: the tables are for the eye. The note of `tail_fit` is carried in the fit table.
 
 ## Summary
 
-Done: `tail_diagnostics`, version 0.11.0, 4 tests, README. With this the tail section of the plan
+Done: `tail_diagnostics`, version 0.11.0, 6 tests, README. With this the tail section of the plan
 is complete (`tail_fit`, `tail_thresholds`, `tail_risk`, `future_worst`, `tail_stability`,
 `tail_holdout`, `tail_diagnostics`). Nothing was run on real data.
 

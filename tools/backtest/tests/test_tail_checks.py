@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+import polars as pl
 import pytest
 from backtest import tail_diagnostics, tail_fit, tail_holdout, tail_risk, tail_stability
 
@@ -200,3 +201,27 @@ def test_diagnostics_without_a_tail() -> None:
     short = tail_diagnostics(0.01 * np.random.default_rng(0).standard_t(4, 400), share=0.05)
     assert short["fit"]["note"][0] == "few tail events"
     assert short["survival"].height == 20
+
+
+def test_mean_excess_with_tied_losses() -> None:
+    rng = np.random.default_rng(3)
+    r = 0.01 * rng.standard_t(4, 5000)
+    stopped = (r < -0.02) & (rng.random(5000) >= 0.2)
+    r[stopped] = -0.02  # a 2% stop that one breach in five gaps through
+    table = tail_diagnostics(r)["mean_excess"]
+    assert table["threshold"].is_unique().all()
+    loss = -r
+    for u, mean_excess, count in table.filter(pl.col("threshold") >= 0.02).head(3).rows():
+        assert count == int((loss > u).sum())
+        assert mean_excess == pytest.approx(float((loss[loss > u] - u).mean()))
+    capped = tail_diagnostics(np.maximum(0.01 * rng.standard_t(4, 5000), -0.02))["mean_excess"]
+    assert capped["mean_excess"].min() > 0  # no row for a level that no day exceeds
+
+
+def test_mean_excess_keeps_to_losses_and_to_the_run() -> None:
+    few = np.r_[np.full(89, 0.01), -0.01 * np.arange(1, 12)]  # eleven losing days of a hundred
+    table = tail_diagnostics(few)["mean_excess"]
+    assert table["count"].to_list() == [10, 9, 8, 7, 6, 5]  # a gain is never a threshold
+    assert table["threshold"].min() == pytest.approx(0.01)
+    whole = tail_diagnostics(-0.01 * np.arange(1, 21), share=0.6)["mean_excess"]
+    assert whole["count"].to_list() == list(range(19, 4, -1))  # the run has twenty days

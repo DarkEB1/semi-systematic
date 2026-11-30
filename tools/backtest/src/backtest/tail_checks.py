@@ -128,7 +128,7 @@ def tail_diagnostics(returns: npt.ArrayLike, *, share: float = 0.10) -> dict[str
     - ``"fit"``: one row with ``threshold, exceedances, events, xi, beta, note`` of ``tail_fit``.
     - ``"mean_excess"``: ``threshold, mean_excess, count``. For each threshold among the worst
       ``2 * exceedances`` days, the mean amount by which the ``count`` larger losses exceed it
-      (at least five). Plotted against the threshold, a rising straight line is a heavy tail
+      (at least five), one row per distinct threshold. Plotted against the threshold, a rising straight line is a heavy tail
       (slope ``xi / (1 - xi)``), a flat one an exponential tail, a falling one a bounded tail.
       The fit is sound from the threshold where the line becomes straight.
     - ``"survival"``: ``loss, share_beyond, fitted`` for the fitted days: the share of days with
@@ -151,7 +151,7 @@ def tail_diagnostics(returns: npt.ArrayLike, *, share: float = 0.10) -> dict[str
     rows = []
     for count in range(min(2 * k, n - 1), 4, -1):  # the threshold is the next loss down
         u = float(loss[-count - 1])
-        if u > 0:
+        if u > 0 and loss[-count] > u:  # a loss, and one every counted day is beyond
             rows.append((u, float(loss[-count:].mean() - u), count))
     out["mean_excess"] = pl.DataFrame(rows, schema=_MEAN_EXCESS, orient="row")
     top = loss[-k:] if k else loss[:0]
