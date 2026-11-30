@@ -275,6 +275,32 @@ worst_day | worst_drawdown | note`, one row per label.
   five the row is noted "few episodes".
 - `worst_drawdown` is taken inside one episode; a fall that spans two episodes is not joined up.
 
+### Under different assumptions
+
+```python
+from backtest import break_even_cost, compare
+
+runs = {
+    "base": run(strategy, market, costs=BpsCost(5)),
+    "costs x2": run(strategy, market, costs=BpsCost(10)),
+    "costs x3": run(strategy, market, costs=BpsCost(15)),
+    "no costs": run(strategy, market),
+    "fill next close": run(strategy, market, costs=BpsCost(5), delay=1),
+}
+compare(runs)  # variant | total_return | ann_return | ... | return_change | sharpe_change
+break_even_cost(runs["base"])  # {"multiple": ..., "lo": ..., "hi": ..., "note": ...}
+```
+
+- An assumption is something the idea does not choose: the cost level, the borrow fee, the fill
+  delay, dividends in or out of the market. The experiment re-runs once per assumption; `compare`
+  puts the runs in one table against the first (or `base=`).
+- `break_even_cost` is the P&L before costs over the costs paid: the multiple of its costs at
+  which the run ends flat, with the usual range. Under 2, a doubling of costs kills the idea.
+  It holds the positions fixed, which is exact when sizes do not depend on NAV.
+- These variants are not candidates. The strategy took the same decisions in each, so they do
+  not enter the haircut below. A change that alters the decisions (a parameter, a universe, a
+  signal) is a candidate and belongs in `evaluate`.
+
 ## Evaluating a family of strategies
 
 The evaluation layer comes from one source: Daniel and Paleologo, "Backtesting: Evaluating
