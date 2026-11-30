@@ -11,6 +11,7 @@ bound, and it is too narrow when volatility clusters over longer than a block. R
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from statistics import NormalDist
 
 import numpy as np
@@ -22,6 +23,7 @@ Array = npt.NDArray[np.float64]
 FEW_EVENTS = 20  # fewer separate tail events than this: the figure is flagged
 MIN_EVENTS = 5  # fewer than this: no figure is given
 EVENT_GAP = 5  # tail days more than this many days apart are separate events
+MIN_HORIZONS = 5  # a drawdown over a horizon is resampled only from a run this many times longer
 
 
 def stationary_bootstrap(
@@ -122,7 +124,98 @@ def sharpe_range(
     return {"sharpe": float(r.mean() / r.std(ddof=1)) * scale, "lo": lo, "hi": hi}
 
 
+def drawdowns(
+    returns: npt.ArrayLike, dates: Sequence[object] | None = None, *, top: int = 5
+) -> pl.DataFrame:
+    """The ``top`` deepest drawdowns: ``peak, trough, recovery, depth, days_down, days_to_recover``.
+
+    A drawdown runs from the last day at a high of the compounded NAV to the day the high is
+    regained. ``depth`` is the fall from peak to trough as a positive fraction. ``peak``, ``trough``
+    and ``recovery`` are row positions, or the entries of ``dates`` when given; ``peak`` is null
+    when the high is the starting capital, ``recovery`` when the run ends under water.
+    """
+    wealth = _wealth(_finite(returns)[None, :])[0]
+    under = np.flatnonzero(wealth < np.maximum.accumulate(wealth))
+    rows = []
+    for run in np.split(under, np.flatnonzero(np.diff(under) > 1) + 1) if under.size else []:
+        peak, end = int(run[0]) - 1, int(run[-1]) + 1
+        trough = int(run[0]) + int(np.argmin(wealth[run]))
+        recovered = end < wealth.size
+        rows.append(
+            {
+                "peak": peak - 1 if peak else None,
+                "trough": trough - 1,
+                "recovery": end - 1 if recovered else None,
+                "depth": float(1 - wealth[trough] / wealth[peak]),
+                "days_down": trough - peak,
+                "days_to_recover": end - trough if recovered else None,
+            }
+        )
+    rows = sorted(rows, key=lambda row: -row["depth"])[:top]  # type: ignore[operator]
+    table = pl.DataFrame(rows, schema=_DRAWDOWN)
+    if dates is None:
+        return table
+    day = pl.Series(list(dates))
+    return table.with_columns(day.gather(table[c]).alias(c) for c in ("peak", "trough", "recovery"))
+
+
+def drawdown_risk(
+    returns: npt.ArrayLike,
+    *,
+    horizon: int = 252,
+    paths: int = 2000,
+    block: float = 21.0,
+    seed: int = 0,
+) -> dict[str, float | None]:
+    """The worst drawdown of the run, how typical it is, and the one to plan for.
+
+    - ``max_drawdown``: the deepest fall from a high, as a positive fraction.
+    - ``under_water``: the share of days spent below an earlier high.
+    - ``percentile``: the share of resampled histories of the same length whose worst drawdown
+      is no deeper. The realised figure is one draw: a low percentile says the run was lucky.
+    - ``planning_median``, ``planning_p95``: the median and the 95th percentile of the worst
+      drawdown over ``horizon`` days on histories resampled with the mean return set to zero,
+      that is, if the edge were not there. None when the run is shorter than five horizons.
+
+    The resampling is the stationary bootstrap; it cannot produce a day worse than the worst day
+    of the run.
+    """
+    r = _finite(returns)
+    idx = stationary_bootstrap(r.size, paths=paths, block=block, seed=seed)
+    wealth = _wealth(r[None, :])[0]
+    realised = float(_max_drawdown(r[None, :])[0])
+    out: dict[str, float | None] = {
+        "max_drawdown": realised,
+        "under_water": float((wealth < np.maximum.accumulate(wealth))[1:].mean()),
+        "percentile": float((_max_drawdown(r[idx]) <= realised).mean()),
+        "planning_median": None,
+        "planning_p95": None,
+    }
+    if r.size >= MIN_HORIZONS * horizon:
+        flat = _max_drawdown((r - r.mean())[idx[:, :horizon]])
+        out["planning_median"], out["planning_p95"] = map(float, np.quantile(flat, (0.5, 0.95)))
+    return out
+
+
 _FIGURES = ("var", "var_lo", "var_hi", "es", "es_lo", "es_hi")
+_DRAWDOWN = {
+    "peak": pl.Int64,
+    "trough": pl.Int64,
+    "recovery": pl.Int64,
+    "depth": pl.Float64,
+    "days_down": pl.Int64,
+    "days_to_recover": pl.Int64,
+}
+
+
+def _wealth(r: Array) -> Array:
+    """Compounded NAV of each row of returns, starting from 1 (the starting capital)."""
+    return np.concatenate([np.ones((r.shape[0], 1)), np.cumprod(1 + r, axis=1)], axis=1)
+
+
+def _max_drawdown(r: Array) -> Array:
+    wealth = _wealth(r)
+    return np.asarray((1 - wealth / np.maximum.accumulate(wealth, axis=1)).max(axis=1))
 
 
 def _finite(returns: npt.ArrayLike) -> Array:

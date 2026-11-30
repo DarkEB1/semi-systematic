@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import math
 
 import numpy as np
 import numpy.typing as npt
 import pytest
-from backtest import sharpe_range, var_es
+from backtest import drawdown_risk, drawdowns, sharpe_range, var_es
 from backtest.risk import stationary_bootstrap
 
 
@@ -154,3 +155,63 @@ def test_same_seed_same_range() -> None:
 def test_bad_input_raises(bad: npt.ArrayLike) -> None:
     with pytest.raises(ValueError, match="returns must be"):
         var_es(bad)
+
+
+UP_DOWN = [0.10, -0.10, -0.10, 0.30, -0.05]  # NAV 1.1, 0.99, 0.891, 1.1583, 1.1004
+
+
+def test_drawdowns_by_hand() -> None:
+    first, second = drawdowns(UP_DOWN).rows(named=True)
+    assert first == {
+        "peak": 0,
+        "trough": 2,
+        "recovery": 3,
+        "depth": pytest.approx(1 - 0.891 / 1.1),
+        "days_down": 2,
+        "days_to_recover": 1,
+    }
+    assert second["peak"] == 3
+    assert second["depth"] == pytest.approx(0.05)
+    assert second["recovery"] is None  # the run ends under water
+    assert second["days_to_recover"] is None
+    assert drawdowns(UP_DOWN, top=1).height == 1
+
+
+def test_drawdown_from_the_starting_capital_has_no_peak_day() -> None:
+    row = drawdowns([-0.05, 0.10]).row(0, named=True)
+    assert row["peak"] is None
+    assert (row["trough"], row["recovery"], row["days_down"]) == (0, 1, 1)
+    assert row["depth"] == pytest.approx(0.05)
+
+
+def test_drawdowns_with_dates_and_without_any() -> None:
+    days = [dt.date(2026, 1, 5) + dt.timedelta(days=i) for i in range(5)]
+    first = drawdowns(UP_DOWN, days).row(0, named=True)
+    assert (first["peak"], first["trough"], first["recovery"]) == (days[0], days[2], days[3])
+    assert drawdowns(UP_DOWN, days)["recovery"][1] is None
+    assert drawdowns([0.01, 0.02]).height == 0
+
+
+def test_drawdown_risk_realised_figures() -> None:
+    out = drawdown_risk(UP_DOWN, paths=50)
+    assert out["max_drawdown"] == pytest.approx(0.19)
+    assert out["under_water"] == pytest.approx(3 / 5)
+    assert 0 <= out["percentile"] <= 1  # type: ignore[operator]
+    assert out["planning_p95"] is None  # five days cannot say what a year looks like
+
+
+def test_planning_drawdown_matches_a_direct_simulation() -> None:
+    rng = np.random.default_rng(0)
+    out = drawdown_risk(rng.normal(0.0005, 0.01, 5000), paths=1000)
+    sim = np.cumprod(1 + rng.normal(0.0, 0.01, (4000, 252)), axis=1)
+    sim = np.concatenate([np.ones((4000, 1)), sim], axis=1)
+    worst = (1 - sim / np.maximum.accumulate(sim, axis=1)).max(axis=1)
+    assert out["planning_median"] == pytest.approx(np.median(worst), rel=0.1)
+    assert out["planning_p95"] == pytest.approx(np.quantile(worst, 0.95), rel=0.15)
+
+
+def test_planning_drawdown_ignores_the_edge() -> None:
+    r = np.random.default_rng(3).normal(0.0, 0.01, 1500)
+    flat, lucky = drawdown_risk(r, paths=200), drawdown_risk(r + 0.002, paths=200)
+    assert lucky["planning_p95"] == pytest.approx(flat["planning_p95"])
+    assert lucky["max_drawdown"] < flat["max_drawdown"]  # type: ignore[operator]
