@@ -32,11 +32,17 @@ which instrument and which cause made the losses, and how exposed the book was. 
   multiply two numbers. The docstring says a short can lose more than its weight.
 - `top_share` is the largest absolute instrument P&L over the sum of absolute instrument P&L,
   so it stays between 0 and 1 when the total P&L is small or negative.
+- `cost` holds what the cost model charged, so the borrow fee of a short is there with the
+  trading cost, and `cashflow` holds dividends and carry. `worst_days` lists losing days only.
+  Both came out of the review of the PR.
+- Known and left as is: `exposure` returns the two dates as date objects, which a saved report
+  will have to turn into text, and a currency pair quoted against the book's own currency is
+  long or short by the sign of its value, the opposite of the sign `net` gives it.
 - No ranges and no sources: nothing is estimated.
 
 ## Summary
 
-Done: `worst_days`, `drawdown_breakdown`, `exposure`, version 0.12.0, 8 tests, README. The tests
+Done: `worst_days`, `drawdown_breakdown`, `exposure`, version 0.12.0, 11 tests, README. The tests
 run the engine on a two-instrument book whose numbers are worked by hand. Nothing was run on real
 data.
 

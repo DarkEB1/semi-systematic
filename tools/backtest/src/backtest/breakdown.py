@@ -17,21 +17,25 @@ CAUSES = ("price", "cashflow", "cost", "pnl")
 
 
 def worst_days(res: Result, *, top: int = 10) -> pl.DataFrame:
-    """The ``top`` worst days, split: ``date, day_return, instrument, price, cashflow, cost, pnl``.
+    """The ``top`` worst losing days, split: ``date, day_return, instrument, price, cashflow, cost, pnl``.
 
     One row per instrument that had P&L on the day, the largest loser first. The four amounts
     are fractions of the NAV at the previous close, so ``pnl`` summed over a day is
-    ``day_return``. ``price`` is the move of the position, ``cashflow`` what it paid or received
-    (dividends, borrow, carry) and ``cost`` the trading cost.
+    ``day_return``. ``price`` is the move of the position, ``cashflow`` what the instrument paid
+    or received (dividends, carry) and ``cost`` what the cost model charged: the trading cost
+    and the fee for borrowing a short. A run with fewer than ``top`` losing days lists them all.
     """
+    if top < 0:
+        raise ValueError("worst_days: top must not be negative")
     base = res.daily["nav"].shift(1).fill_null(res.capital).alias("base")
     days = (
         res.daily.select("date", base, res.returns.alias("day_return"))
+        .filter(pl.col("day_return") < 0)
         .sort("day_return", "date")
         .head(top)
     )
     return (
-        days.join(res.pnl, on="date", how="left")
+        days.join(res.pnl, on="date")
         .with_columns(pl.col(c) / pl.col("base") for c in CAUSES)
         .sort("day_return", "date", "pnl")
         .drop("base")
@@ -82,7 +86,9 @@ def exposure(res: Result) -> dict[str, object]:
       a positive fraction of that day's NAV, with its ``_instrument`` and ``_date``. An adverse
       move of ``x`` on that position loses ``x`` times the weight. A long cannot lose more than
       its weight; a short can: a doubling of the price loses the whole weight, and a short
-      squeeze is not in a sample that did not have one.
+      squeeze is not in a sample that did not have one. Long and short go by the sign of
+      the position's value, which for a currency pair quoted against the book's own
+      currency is the opposite of the sign ``net`` gives it.
     - ``top_instrument``, ``top_share``: the instrument with the largest total P&L in absolute
       value, and that value over the sum of the absolute P&L of all instruments: 1 when one
       name made the whole result.

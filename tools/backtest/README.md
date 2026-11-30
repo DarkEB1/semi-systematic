@@ -234,7 +234,7 @@ exposure(res)  # mean_gross, max_gross, mean_net, ..., largest_short, top_instru
 
 | name | what it gives |
 |---|---|
-| `worst_days(res, top=10)` | the worst days, one row per instrument, with the day's loss split into price move, cashflow (dividends, borrow, carry) and trading cost, as fractions of the previous NAV |
+| `worst_days(res, top=10)` | the worst days, one row per instrument, with the day's loss split into price move, cashflow (dividends, carry) and cost (trading cost and the borrow fee of a short), as fractions of the previous NAV |
 | `drawdown_breakdown(res, top=5)` | the same split over each of the deepest drawdowns, from the day after the peak to the trough, as fractions of the NAV at the peak |
 | `exposure(res)` | gross and net exposure over NAV (mean and extremes), the share of days in the market, the largest long and the largest short weight with their instrument and day, and the share of the total P&L made by one instrument |
 

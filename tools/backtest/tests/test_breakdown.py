@@ -7,6 +7,7 @@ import datetime as dt
 import polars as pl
 import pytest
 from backtest import (
+    BorrowCost,
     BpsCost,
     Context,
     Market,
@@ -61,7 +62,7 @@ def test_worst_days_order_and_costs() -> None:
     res = _book(BpsCost(10))
     table = worst_days(res, top=3)
     days = table["date"].unique(maintain_order=True).to_list()
-    assert days == [D3, D1, D4]  # the first day loses the trading cost
+    assert days == [D3, D1]  # the first day loses the trading cost; the two others gain
     first = table.filter(pl.col("date") == D1)
     assert first["cost"].to_list() == pytest.approx(
         [-1.0 / 1000, -0.25 / 1000]
@@ -69,7 +70,10 @@ def test_worst_days_order_and_costs() -> None:
     assert first["price"].to_list() == [0.0, 0.0]
     per_day = table.group_by("date").agg(pl.col("pnl").sum(), pl.col("day_return").first())
     assert per_day["pnl"].to_list() == pytest.approx(per_day["day_return"].to_list())
-    assert worst_days(res, top=10)["date"].n_unique() == 4
+    assert worst_days(res, top=10)["date"].n_unique() == 2
+    assert worst_days(res, top=0).height == 0
+    with pytest.raises(ValueError, match="top"):
+        worst_days(res, top=-1)
 
 
 def test_drawdown_breakdown_by_hand() -> None:
@@ -140,3 +144,34 @@ def test_exposure_of_a_late_and_an_empty_book() -> None:
         None,
         None,
     )
+
+
+def test_a_borrow_fee_is_a_cost_and_not_a_cashflow() -> None:
+    flat = dict.fromkeys((D1, D2, D3), 50.0)
+    res = run(
+        Fixed({D1: {"QQQ": -10.0}}), Market({"QQQ": flat}), capital=1000, costs=BorrowCost(3600)
+    )
+    day = worst_days(res, top=1).row(0, named=True)  # 36% a year on 500 for one day: 0.5
+    assert (day["price"], day["cashflow"]) == (0.0, 0.0)
+    assert day["cost"] == pytest.approx(-0.5 / 999.5)  # the second day of fees, on the smaller NAV
+    assert day["pnl"] == pytest.approx(day["day_return"])
+
+
+def test_drawdown_from_a_peak_on_the_first_day() -> None:
+    market = Market({"SPY": {D1: 100.0, D2: 98.0, D3: 97.0, D4: 99.0}})
+    res = run(
+        Fixed({D1: {"SPY": 10.0}}), market, capital=1000
+    )  # no cost: the first close is a high
+    row = drawdown_breakdown(res).row(0, named=True)
+    assert (row["peak"], row["trough"]) == (D1, D3)
+    assert row["price"] == pytest.approx(-30 / 1000)
+    assert row["pnl"] == pytest.approx(-row["depth"])
+
+
+def test_exposure_leaves_out_days_without_capital() -> None:
+    squeeze = {D1: 50.0, D2: 50.0, D3: 200.0, D4: 200.0}
+    res = run(Fixed({D1: {"QQQ": -10.0}}), Market({"QQQ": squeeze}), capital=1000)
+    assert res.daily["nav"].to_list() == pytest.approx([1000.0, 1000.0, -500.0, -500.0])
+    out = exposure(res)
+    assert (out["max_gross"], out["largest_short"]) == (pytest.approx(0.5), pytest.approx(0.5))
+    assert out["largest_short_date"] == D1
