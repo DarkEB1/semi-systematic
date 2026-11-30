@@ -61,4 +61,4 @@ README. Nothing was run on real data.
 
 ## PR
 
-To be linked.
+[#34](https://github.com/DarkEB1/semi-systematic/pull/34)
