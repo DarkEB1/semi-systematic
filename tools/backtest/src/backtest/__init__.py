@@ -59,7 +59,8 @@ from backtest.result import Result
 from backtest.risk import drawdown_risk, drawdowns, shape, sharpe_range, var_es, worst_periods
 from backtest.splits import purged_kfold, walk_forward
 from backtest.strategy import Context, Strategy
-from backtest.tail import future_worst, gpd_fit, tail_fit, tail_risk, tail_thresholds
+from backtest.tail import gpd_fit, tail_fit, tail_thresholds
+from backtest.tail_levels import future_worst, tail_risk
 from backtest.weights import TargetWeights, run_weights
 
 __version__ = "0.9.0"

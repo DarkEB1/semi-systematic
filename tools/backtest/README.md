@@ -151,8 +151,8 @@ How to read it:
 
 - A range (`_lo`, `_hi`) is the 5th to 95th percentile of the figure over 2000 histories resampled
   in blocks of 21 days on average. It shows how far the estimate moves on histories like this
-  one. It is not a bound: it cannot contain a day worse than the worst one in the run, and it is
-  too narrow when volatility clusters for longer than a block.
+  one. It is not a bound: outside the tail fit it cannot contain a day worse than the worst one
+  in the run, and it is too narrow when volatility clusters for longer than a block.
 - `events` is the number of separate tail events behind a row (losing days in the worst share that
   are more than 5 days apart).
   Under 20 the row says "few tail events, read the range"; under 5 it says "not enough data" and

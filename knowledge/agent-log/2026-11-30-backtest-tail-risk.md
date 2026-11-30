@@ -20,7 +20,8 @@ from the tail fit. No skill or loop.
 
 ## Decisions with justification
 
-- Two functions in `tail.py` under the rules of ADR-0017, so no new decision record: `tail_risk`
+- Two functions in a new module `tail_levels.py` under the rules of ADR-0017, so no new decision
+  record (`tail.py` would have passed the 400-line cap): `tail_risk`
   (value at risk and expected shortfall at 97.5%, 99% and 99.9%) and `future_worst` (the worst
   day of the next year). Both reuse the fit, the notes and the gates of `tail_fit`.
 - The empirical and normal columns of `tail_risk` are the figures of `var_es`, so its rule of
@@ -37,16 +38,19 @@ from the tail fit. No skill or loop.
   value at risk was within 1.2% of the truth at all three levels, and the range covered the truth
   95%, 85% and 80% of the time at 97.5%, 99% and 99.9%. The docstring says the ranges under-cover
   at the far levels.
-- `tail.py` is now 393 lines; the diagnostics of the next part go in a module of their own.
+- A level exactly at the threshold or at the reach is decided after rounding, a reference shape
+  outside the limits of the fit and a horizon under one day are refused. These came out of the
+  review of the PR.
 
 ## Summary
 
-Done: `tail_risk`, `future_worst`, version 0.9.0, 10 tests, README. The tests use samples with a
+Done: `tail_risk`, `future_worst`, version 0.9.0, 15 tests, README. The tests use samples with a
 known tail and a direct simulation. Nothing was run on real data.
 
 ## Files touched
 
 - [tools/backtest/src/backtest/tail.py](../../tools/backtest/src/backtest/tail.py)
+- [tools/backtest/src/backtest/tail_levels.py](../../tools/backtest/src/backtest/tail_levels.py)
 - [tools/backtest/tests/test_tail.py](../../tools/backtest/tests/test_tail.py)
 - [tools/backtest/src/backtest/__init__.py](../../tools/backtest/src/backtest/__init__.py)
 - [tools/backtest/tests/test_import.py](../../tools/backtest/tests/test_import.py)
