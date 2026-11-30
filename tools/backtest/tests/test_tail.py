@@ -10,7 +10,7 @@ from backtest import gpd_fit, tail_fit, tail_thresholds
 from backtest.tail import _nll
 from scipy.stats import genpareto
 
-CAPPED = "losses stop at a ceiling: no tail to fit"
+AT_LIMIT = "the fit ran to its limit (losses capped or tied, or too few tail days): no figure"
 
 
 def _pareto_losses(xi: float, n: int, seed: int) -> np.ndarray:
@@ -127,14 +127,38 @@ def test_tail_fit_without_a_tail(returns: np.ndarray) -> None:
     assert (out["threshold"], out["xi"], out["note"]) == (None, None, "not enough data")
 
 
-def test_tail_fit_refuses_capped_losses() -> None:
+def test_tail_fit_gives_no_figure_at_a_limit() -> None:
     stopped = np.full(200, 0.001)
     stopped[::10] = -0.02  # a stop-loss: every bad day is the same
     stopped[5] = -0.005
     out = tail_fit(stopped, paths=10)
-    assert (out["events"], out["xi"], out["hill"], out["note"]) == (20, None, None, CAPPED)
+    assert (out["events"], out["xi"], out["hill"], out["note"]) == (20, None, None, AT_LIMIT)
     floored = np.maximum(np.random.default_rng(6).normal(0.0003, 0.01, 2000), -0.02)
-    assert tail_fit(floored, share=0.03, paths=10)["note"] == CAPPED
+    assert tail_fit(floored, share=0.03, paths=10)["note"] == AT_LIMIT
+
+
+def test_tail_fit_gives_no_figure_when_fitted_days_tie_with_the_threshold() -> None:
+    r = np.full(200, 0.001)
+    r[::8] = -0.02  # a 2% stop-loss that four days gap through
+    r[[0, 48, 96, 144]] = [-0.03, -0.025, -0.04, -0.022]
+    out = tail_fit(r, paths=10)
+    assert (out["xi"], out["beta"], out["note"]) == (None, None, AT_LIMIT)
+    table = tail_thresholds(r, counts=(10, 20))
+    assert table["xi"].to_list() == [None, None]
+    assert table["note"].to_list() == [AT_LIMIT, AT_LIMIT]
+    assert gpd_fit([0.0, 0.01])[0] == pytest.approx(2.0, abs=1e-3)  # at the limit: not a fit
+
+
+def test_a_short_run_can_reach_the_limit_without_a_ceiling() -> None:
+    short = 0.01 * np.random.default_rng(20).standard_t(4, 250)  # fat-tailed, 25 tail days
+    assert tail_fit(short, paths=2)["note"] == AT_LIMIT
+
+
+def test_range_leaves_out_histories_fitted_at_a_limit() -> None:
+    out = tail_fit(np.random.default_rng(2).normal(0.0, 0.01, 500), paths=100)
+    assert out["xi"] == pytest.approx(-0.448, abs=5e-3)
+    assert (out["xi_lo"], out["xi_hi"]) == (None, None)  # near half of them sit at -0.5
+    assert "no range" in str(out["note"])
 
 
 def test_tail_fit_gives_no_range_when_histories_lack_a_tail() -> None:

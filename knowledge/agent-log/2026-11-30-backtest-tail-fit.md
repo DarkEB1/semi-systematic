@@ -33,8 +33,11 @@ tail. No skill or loop.
 - The Hill estimate is a cross-check and has no range of its own.
 - The search keeps `xi` between -0.5 and 2. Under -0.5 the likelihood has no regular maximum
   (Smith 1985) and the optimiser returned arbitrary values on capped losses; a fit that ends at
-  -0.5 is reported as "losses stop at a ceiling" with no figure. The upper limit and the rule
-  that a range needs 90% of the resampled histories are defaults of this tool. Both came out of
+  either limit gives no figure and a note. The note does not assert a ceiling: on a short run
+  (under about 100 tail days) an uncapped sample often reaches -0.5 too, and the upper limit is
+  reached when many fitted days equal the threshold. Resampled histories fitted at a limit do
+  not count towards the range. The upper limit and the rule that a range needs 90% of the
+  resampled histories are defaults of this tool. Both came out of
   the review of the PR, as did a starting point the largest excess is always possible under.
 - `tail_thresholds` counts events and applies the same two gates as `tail_fit`.
 - The fit is unconditional. Filtering volatility first is on the "available later" list of the
@@ -44,7 +47,7 @@ tail. No skill or loop.
 
 ## Summary
 
-Done: `gpd_fit`, `tail_fit`, `tail_thresholds`, version 0.8.0, `scipy` declared, 15 tests,
+Done: `gpd_fit`, `tail_fit`, `tail_thresholds`, version 0.8.0, `scipy` declared, 18 tests,
 README. The tests use samples with a known tail shape. Nothing was run on real data.
 
 ## Files touched

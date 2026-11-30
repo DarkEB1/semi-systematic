@@ -175,9 +175,11 @@ How to read it:
   row, the threshold decides the answer and no single figure should be quoted. The fit pools
   calm and turbulent stretches (volatility is not filtered out first). It is flagged under 20
   separate tail events, which a run of a few hundred days reaches only if its bad days are
-  spread out. When the losses stop at a ceiling (a stop-loss, a floor on the return) there is
-  no tail to fit and the note says so. When the 90th percentile of the losses is close to zero
-  (few losing days), there is no range.
+  spread out. The search keeps `xi` between -0.5 and 2; when it ends at a limit there is no
+  figure and the note says so. That happens when the losses stop at a ceiling (a stop-loss, a
+  floor on the return), when many of the fitted days equal the threshold, and often when there
+  are fewer than about 100 tail days, whatever the true tail. There is no range when fewer than
+  90% of the resampled histories give a fit inside the limits.
 - `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.
 - `seed`, `paths` and `block` are arguments; record them with the result.
 

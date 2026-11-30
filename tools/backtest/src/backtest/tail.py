@@ -26,8 +26,8 @@ XI_FLOOR = -0.5  # below this the likelihood fit is not regular (Smith 1985); th
 XI_CEILING = 2.0  # from 1 the mean loss is infinite; beyond this the search is chasing ties
 MIN_PATHS = 0.9  # a range needs this share of the resampled histories to have a tail to fit
 
-_CAPPED = "losses stop at a ceiling: no tail to fit"
-_NO_RANGE = "too few resampled histories have a loss at the threshold: no range"
+_AT_LIMIT = "the fit ran to its limit (losses capped or tied, or too few tail days): no figure"
+_NO_RANGE = "too few resampled histories can be fitted: no range"
 
 
 def gpd_fit(excess: npt.ArrayLike) -> tuple[float, float]:
@@ -36,8 +36,10 @@ def gpd_fit(excess: npt.ArrayLike) -> tuple[float, float]:
     ``excess`` holds the amounts by which losses exceed the threshold (zero or more, not all
     zero). The search starts from the probability-weighted moments of Hosking and Wallis (1987)
     and keeps ``xi`` between -0.5 and 2: below -0.5 the likelihood has no regular maximum (Smith
-    1985), and a larger value only arises from ties in a tiny sample. A result at -0.5 means
-    the excesses end at a ceiling and the fit should not be used.
+    1985), and above 2 the search is only chasing excesses tied at zero. A result at either
+    limit, or with ``beta`` under a millionth of the largest excess, is not a fit and should
+    not be used: the excesses end at a ceiling, many of them are zero, or they are too few to
+    tell.
     """
     x = np.sort(np.asarray(excess, dtype=np.float64))
     if x.ndim != 1 or x.size < 2 or x[0] < 0 or x[-1] <= 0 or not np.isfinite(x).all():
@@ -75,11 +77,13 @@ def tail_fit(
       ``xi`` says the threshold matters, so read ``tail_thresholds``.
 
     ``note`` says when a figure is missing or weak. There is no fit under 5 events, when the
-    threshold is not a loss, or when the losses stop at a ceiling (a stop-loss, a floor: the
-    search ends at ``xi = -0.5``). Under 20 events the fit is flagged. There is no range when
-    fewer than 90% of the resampled histories have a loss at their threshold. The 90th
-    percentile threshold follows McNeil and Frey (2000); the 90% is this tool's default. The
-    range refits every history, which takes a few seconds on a 20-year run.
+    threshold is not a loss, or when the search ends at a limit of ``xi`` (-0.5 or 2): the
+    losses stop at a ceiling (a stop-loss, a floor), many fitted days equal the threshold, or
+    the tail days are too few to tell, which is common under about 100 of them. Under 20 events
+    the fit is flagged. There is no range when fewer than 90% of the resampled histories give a
+    fit inside the limits. The 90th percentile threshold follows McNeil and Frey (2000); the
+    limits and the 90% are this tool's defaults. The range refits every history, which takes a
+    few seconds on a 20-year run.
     """
     loss = -_finite(returns)
     k = max(2, int(np.ceil(round(loss.size * share, 9))))
@@ -101,16 +105,17 @@ def tail_fit(
     out |= {"threshold": float(loss[order[-k - 1]]), "exceedances": k, "events": events}
     if events < MIN_EVENTS:
         return out
-    xi, beta, hill = _fit(loss[order], k)
-    if xi <= XI_FLOOR + 1e-3:
-        return out | {"note": _CAPPED}
+    fit = _fit(loss[order], k)
+    if fit is None:
+        return out | {"note": _AT_LIMIT}
+    xi, beta, hill = fit
     note = "few tail events, read the range" if events < FEW_EVENTS else ""
     out |= {"xi": xi, "beta": beta, "hill": hill, "note": note}
     draws = []
     for idx in stationary_bootstrap(loss.size, paths=paths, block=block, seed=seed):
         resampled = np.sort(loss[idx])
-        if _fits(resampled, k):
-            draws.append(_fit(resampled, k)[0])
+        if _fits(resampled, k) and (draw := _fit(resampled, k)) is not None:
+            draws.append(draw[0])
     if len(draws) < MIN_PATHS * paths:
         return out | {"note": "; ".join(filter(None, (note, _NO_RANGE)))}
     lo, hi = _range(np.array(draws))
@@ -125,8 +130,8 @@ def tail_thresholds(
     The choice of threshold can move ``xi`` more than sampling error does (Coles 2001, "An
     Introduction to Statistical Modeling of Extreme Values", section 4.3). A shape that is
     stable across the rows can be trusted; one that drifts cannot, whatever its range says.
-    A row follows the rules of ``tail_fit``: no fit under 5 events or at a ceiling, a flag under
-    20 events. A count the run cannot support (no losses that deep) has no row.
+    A row follows the rules of ``tail_fit``: no fit under 5 events or at a limit of the search,
+    a flag under 20 events. A count the run cannot support (no losses that deep) has no row.
     """
     loss = -_finite(returns)
     order = np.argsort(loss, kind="stable")
@@ -135,14 +140,11 @@ def tail_thresholds(
         if k < 2 or not _fits(loss[order], k):
             continue
         events = _events(np.sort(order[-k:]))
-        fit: tuple[float | None, float | None, float | None] = (None, None, None)
-        note = "not enough data"
-        if events >= MIN_EVENTS:
-            fit = _fit(loss[order], k)
+        fit = _fit(loss[order], k) if events >= MIN_EVENTS else None
+        note = "not enough data" if events < MIN_EVENTS else _AT_LIMIT
+        if fit is not None:
             note = "few tail events" if events < FEW_EVENTS else ""
-            if fit[0] is not None and fit[0] <= XI_FLOOR + 1e-3:
-                fit, note = (None, None, None), _CAPPED
-        rows.append((k, float(loss[order[-k - 1]]), events, *fit, note))
+        rows.append((k, float(loss[order[-k - 1]]), events, *(fit or (None, None, None)), note))
     schema = {
         "exceedances": pl.Int64,
         "threshold": pl.Float64,
@@ -161,7 +163,8 @@ def _nll(xi: float, beta: float, x: Array) -> float:
         return float("inf")
     if abs(xi) < 1e-8:  # the exponential limit
         return float(x.size * np.log(beta) + x.sum() / beta)
-    z = 1 + xi * x / beta
+    with np.errstate(over="ignore"):
+        z = 1 + xi * x / beta
     if z[-1] <= 0 or not np.isfinite(z[-1]):  # a negative xi caps the excess at beta / -xi
         return float("inf")
     return float(x.size * np.log(beta) + (1 + 1 / xi) * np.log(z).sum())
@@ -172,8 +175,11 @@ def _fits(ordered: Array, k: int) -> bool:
     return k < ordered.size and ordered[-k - 1] > 0 and ordered[-1] > ordered[-k - 1]
 
 
-def _fit(ordered: Array, k: int) -> tuple[float, float, float]:
-    """``(xi, beta, hill)`` from the ``k`` largest of losses sorted ascending."""
+def _fit(ordered: Array, k: int) -> tuple[float, float, float] | None:
+    """``(xi, beta, hill)`` from the ``k`` largest of losses sorted ascending; None if not a fit."""
     threshold = ordered[-k - 1]
     xi, beta = gpd_fit(ordered[-k:] - threshold)
+    inside = XI_FLOOR + 1e-3 < xi < XI_CEILING - 1e-3
+    if not inside or beta < 1e-6 * (ordered[-1] - threshold):
+        return None
     return xi, beta, float(np.log(ordered[-k:] / threshold).mean())
