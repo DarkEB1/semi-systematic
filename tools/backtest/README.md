@@ -179,7 +179,8 @@ How to read it:
   figure and the note says so. That happens when the losses stop at a ceiling (a stop-loss, a
   floor on the return) and sometimes when there are fewer than about 30 tail days, mostly for
   thin tails. There is no figure either when more than 5% of the fitted days equal the
-  threshold (a stop level, rounded returns), because tied days pull `xi` up. The range leaves
+  threshold (a stop level, rounded returns), because tied days pull `xi` up; under 5% they
+  can still raise it by up to about 0.1. The range leaves
   out resampled histories that give no fit, and is not given when they are more than 2% of all.
   In practice a range needs about 1000 days, fewer for a heavy tail.
 - `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.

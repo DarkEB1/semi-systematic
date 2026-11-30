@@ -79,7 +79,8 @@ def tail_fit(
 
     ``note`` says when a figure is missing or weak. There is no fit under 5 events or when the
     threshold is not a loss. There is none either when more than 5% of the fitted days equal
-    the threshold (a stop-loss level, rounded returns: tied days pull ``xi`` up), or when the
+    the threshold (a stop-loss level, rounded returns: tied days pull ``xi`` up, by up to
+    about 0.1 even under the 5%), or when the
     search ends at a limit of ``xi`` (-0.5 or 2) or at a vanishing ``beta``: the losses stop at
     a ceiling, or the tail days are too few to tell, which happens mostly under about 30 of
     them and for thin tails. Under 20 events the fit is flagged. The range leaves out resampled
@@ -179,8 +180,13 @@ def _fits(ordered: Array, k: int) -> bool:
 
 
 def _tied(ordered: Array, k: int) -> bool:
-    """Whether too many of the ``k`` largest losses equal the threshold for a fit to mean anything."""
-    return bool((ordered[-k:] == ordered[-k - 1]).mean() > MAX_TIED)
+    """Whether too many of the ``k`` largest losses sit at the threshold for a fit to mean anything.
+
+    A day counts when its excess is under a millionth of the largest one, so that a stop level
+    computed from prices, which differs in the last digits from day to day, is still a tie.
+    """
+    excess = ordered[-k:] - ordered[-k - 1]
+    return bool((excess <= 1e-6 * excess[-1]).mean() > MAX_TIED)
 
 
 def _fit(ordered: Array, k: int) -> tuple[float, float, float] | None:

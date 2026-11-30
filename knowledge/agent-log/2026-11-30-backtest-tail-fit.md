@@ -34,14 +34,19 @@ tail. No skill or loop.
 - The search keeps `xi` between -0.5 and 2. Under -0.5 the likelihood has no regular maximum
   (Smith 1985) and the optimiser returned arbitrary values on capped losses; a fit that ends at
   either limit gives no figure and a note. The note does not assert a ceiling: on a short run
-  (under about 100 tail days) an uncapped sample often reaches -0.5 too, and the upper limit is
+  (under about 30 tail days, mostly for thin tails) an uncapped sample can reach -0.5 too, and the upper limit is
   reached when many fitted days equal the threshold. Resampled histories fitted at a limit do
   not count towards the range, and a range is given only when they are under 2% of all, so an
   end of the range is never far from the percentile it claims. No figure either when more than
   5% of the fitted days equal the threshold: tied days pull `xi` up well before the search
-  reaches a limit. The upper limit, the 5% and the 2% are defaults of this tool. Both came out of
+  reaches a limit. The upper limit, the 5% and the 2% are defaults of this tool. They came out of
   the review of the PR, as did a starting point the largest excess is always possible under.
-- `tail_thresholds` counts events and applies the same two gates as `tail_fit`.
+- `tail_thresholds` counts events and applies the same gates as `tail_fit`.
+- A day counts as tied when its excess is under a millionth of the largest one, so a stop level
+  computed from prices is still found.
+- Known and left as is: a stop level just under the threshold can widen the upper end of the
+  range through resampled histories, and returns rounded to a tenth of the daily volatility or
+  coarser read slightly low when they pass the tie rule.
 - The fit is unconditional. Filtering volatility first is on the "available later" list of the
   plan; the docstring and the README state the limit.
 - Left for the next parts: VaR and expected shortfall from the fit, the future worst day, the
@@ -49,7 +54,7 @@ tail. No skill or loop.
 
 ## Summary
 
-Done: `gpd_fit`, `tail_fit`, `tail_thresholds`, version 0.8.0, `scipy` declared, 19 tests,
+Done: `gpd_fit`, `tail_fit`, `tail_thresholds`, version 0.8.0, `scipy` declared, 20 tests,
 README. The tests use samples with a known tail shape. Nothing was run on real data.
 
 ## Files touched

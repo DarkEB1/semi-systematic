@@ -163,6 +163,17 @@ def test_tail_fit_gives_no_figure_with_a_minority_of_tied_days() -> None:
     assert tail_fit(rounded, paths=10)["note"] == AT_LIMIT
 
 
+def test_tied_days_are_found_when_the_stop_is_computed_from_prices() -> None:
+    rng = np.random.default_rng(2)
+    r = rng.normal(0.0005, 0.01, 2500)
+    stopped = (r < -0.01) & (rng.random(2500) >= 0.55)
+    price = rng.uniform(5, 500, 2500)
+    r[stopped] = (price[stopped] * 0.99) / price[stopped] - 1  # -1% to within 1e-16
+    assert len(set(r[stopped])) > 1
+    assert tail_fit(r, paths=10)["note"] == AT_LIMIT
+    assert tail_thresholds(r, counts=(250,))["note"][0] == AT_LIMIT
+
+
 def test_a_short_run_can_reach_the_limit_without_a_ceiling() -> None:
     short = 0.01 * np.random.default_rng(20).standard_t(4, 250)  # fat-tailed, 25 tail days
     assert tail_fit(short, paths=2)["note"] == AT_LIMIT
