@@ -82,12 +82,13 @@ wheels = [
 
 [[package]]
 name = "backtest"
-version = "0.7.0"
+version = "0.8.0"
 source = { editable = "tools/backtest" }
 dependencies = [
     { name = "numpy" },
     { name = "polars" },
     { name = "pyarrow" },
+    { name = "scipy" },
 ]
 
 [package.metadata]
@@ -95,6 +96,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.0" },
     { name = "polars", specifier = ">=1.30" },
     { name = "pyarrow", specifier = ">=20" },
+    { name = "scipy", specifier = ">=1.13" },
 ]
 
 [[package]]

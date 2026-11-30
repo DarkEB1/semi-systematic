@@ -114,6 +114,7 @@ daily returns as an array, so they also work on returns that did not come from t
 
 ```python
 from backtest import drawdown_risk, drawdowns, shape, sharpe_range, var_es, worst_periods
+from backtest import tail_fit, tail_thresholds
 
 var_es(
     res.returns
@@ -125,6 +126,8 @@ drawdowns(
 drawdown_risk(res.returns)  # max_drawdown, under_water, percentile, planning_median, planning_p95
 shape(res.returns, periods_per_year=260)  # statistic | value | note
 worst_periods(res.returns, res.daily["date"])  # days | loss | start | end
+tail_fit(res.returns)  # threshold, exceedances, events, xi, xi_lo, xi_hi, beta, hill, note
+tail_thresholds(res.returns)  # exceedances | threshold | xi | beta | hill
 ```
 
 | name | what it gives | source |
@@ -135,6 +138,9 @@ worst_periods(res.returns, res.daily["date"])  # days | loss | start | end
 | `drawdown_risk(returns, horizon=252)` | the worst drawdown, the share of days under water, where the worst drawdown sits among resampled histories, and the drawdown to plan for over a year if the edge were not there | bootstrap of the drawdown, Politis and Romano 1994 |
 | `shape(returns)` | mean, volatility, Sharpe with and without the five best days, skew from quantiles and from moments, excess kurtosis, the largest day's share of the squared deviations from the mean, first-lag autocorrelation; a note on each figure a single day or stale prices make unreliable | Cont 2001; Hinkley 1975 (quantile skew); Embrechts, Kluppelberg and Mikosch 1997, 6.2.6 (max-to-sum ratio); Lo 2002 |
 | `worst_periods(returns, dates, windows=(1, 5, 21))` | the worst compounded loss over any 1, 5 and 21 consecutive days, and when | standard practice |
+| `tail_fit(returns, share=0.10)` | the shape `xi` and scale `beta` of a generalised Pareto distribution fitted to the losses beyond the 90th percentile, with the range of `xi` and the Hill estimate as a cross-check | peaks over threshold: Embrechts, Kluppelberg and Mikosch 1997, 6.4 and 6.5; McNeil and Frey 2000; Hill 1975 |
+| `tail_thresholds(returns, counts)` | the same fit at several numbers of exceedances | Coles 2001, 4.3 |
+| `gpd_fit(excess)` | the maximum-likelihood fit itself, for any excesses | Hosking and Wallis 1987 for the starting point |
 | `backtest.risk.stationary_bootstrap(n)` | the resampled histories behind every range | Politis and Romano 1994 |
 
 How to read it:
@@ -163,6 +169,12 @@ How to read it:
   0.1) says volatility and Sharpe rest on single days; a note on `autocorrelation` (beyond 0.1
   either way) points to stale prices or look-ahead before anything else. The thresholds are this
   tool's defaults. `shape` gives no ranges.
+- `xi` says how fast losses grow beyond the data: about 0 is a tail that dies off like an
+  exponential, 0.25 is like a Student t with 4 degrees of freedom, and from 0.5 the variance is
+  infinite. Read it with its range, and against `tail_thresholds`: if `xi` drifts from row to
+  row, the threshold decides the answer and no single figure should be quoted. The fit pools
+  calm and turbulent stretches (volatility is not filtered out first), and it needs about
+  1000 days to be unflagged.
 - `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.
 - `seed`, `paths` and `block` are arguments; record them with the result.
 

@@ -1,0 +1,63 @@
+---
+id: 2026-11-30-backtest-tail-fit
+type: agent-log
+title: "Tail-shape fit in tools/backtest"
+date: 2026-11-30
+authors: [Claude]
+owner: DarkEB1
+status: draft
+tags: [backtest, risk, infra]
+related: [ADR-0017-backtest-risk-layer, 2026-11-30-backtest-shape, 2026-11-29-backtest-risk-core]
+---
+
+# Tail-shape fit in tools/backtest
+
+## Task
+
+First part of the tail section of the plan @DarkEB1 approved on 2026-11-29 (see
+[2026-11-29-backtest-risk-core](2026-11-29-backtest-risk-core.md)): fit the shape of the loss
+tail. No skill or loop.
+
+## Decisions with justification
+
+- A new module `tail.py` under the rules of ADR-0017, so no new decision record: `risk.py` is
+  near the 400-line cap and the tail section will grow. It reuses the bootstrap and the event
+  count of `risk.py`.
+- `scipy` is declared in the tool's `pyproject.toml`, as ADR-0017 foresaw for the first function
+  that needs an optimiser, and as @DarkEB1 chose on 2026-11-29. It was already in the lock.
+- The fit is my own likelihood with a Nelder-Mead search instead of `scipy.stats.genpareto.fit`:
+  the range refits 2000 histories and the scipy fit is too slow for that. A test checks the two
+  agree.
+- Threshold at the 90th percentile of the losses (McNeil and Frey 2000). The threshold table is
+  indexed by the number of exceedances, since that number sets the sampling error.
+- The Hill estimate is a cross-check and has no range of its own.
+- The fit is unconditional. Filtering volatility first is on the "available later" list of the
+  plan; the docstring and the README state the limit.
+- Left for the next parts: VaR and expected shortfall from the fit, the future worst day, the
+  stability checks and the diagnostics.
+
+## Summary
+
+Done: `gpd_fit`, `tail_fit`, `tail_thresholds`, version 0.8.0, `scipy` declared, 9 tests,
+README. The tests use samples with a known tail shape. Nothing was run on real data.
+
+## Files touched
+
+- [tools/backtest/src/backtest/tail.py](../../tools/backtest/src/backtest/tail.py)
+- [tools/backtest/tests/test_tail.py](../../tools/backtest/tests/test_tail.py)
+- [tools/backtest/src/backtest/__init__.py](../../tools/backtest/src/backtest/__init__.py)
+- [tools/backtest/tests/test_import.py](../../tools/backtest/tests/test_import.py)
+- [tools/backtest/pyproject.toml](../../tools/backtest/pyproject.toml)
+- [tools/backtest/README.md](../../tools/backtest/README.md)
+- [knowledge/INDEX.md](../INDEX.md)
+- [uv.lock](../../uv.lock)
+
+## Files relied on
+
+- [knowledge/decisions/ADR-0017-backtest-risk-layer.md](../decisions/ADR-0017-backtest-risk-layer.md)
+- [tools/backtest/src/backtest/risk.py](../../tools/backtest/src/backtest/risk.py)
+- [tools/README.md](../../tools/README.md)
+
+## PR
+
+To be linked.
