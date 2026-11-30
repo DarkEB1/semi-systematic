@@ -36,10 +36,13 @@ The risk layer (ADR-0017) reads a finished run: ``var_es``, ``sharpe_range``,
 so do ``tail_fit`` and ``tail_thresholds``, which fit the shape of the loss tail, and
 ``tail_risk`` and ``future_worst``, which read losses beyond the data from that fit, and
 ``tail_stability``, ``tail_holdout`` and ``tail_diagnostics``, which check the fit.
+``worst_days``, ``drawdown_breakdown`` and ``exposure`` take ``res`` and say which positions
+and causes made the losses.
 """
 
 from __future__ import annotations
 
+from backtest.breakdown import drawdown_breakdown, exposure, worst_days
 from backtest.costs import BorrowCost, BpsCost, CostModel, NoCost, PerUnitCost
 from backtest.engine import run
 from backtest.family import evaluate, load_scores, save_scores, scores, walk_forward_weights
@@ -65,7 +68,7 @@ from backtest.tail_checks import tail_diagnostics, tail_holdout, tail_stability
 from backtest.tail_levels import future_worst, tail_risk
 from backtest.weights import TargetWeights, run_weights
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 __all__ = [
     "BorrowCost",
     "BpsCost",
@@ -84,9 +87,11 @@ __all__ = [
     "TargetWeights",
     "annualize",
     "block_means",
+    "drawdown_breakdown",
     "drawdown_risk",
     "drawdowns",
     "evaluate",
+    "exposure",
     "future_worst",
     "gpd_fit",
     "information_coefficient",
@@ -113,6 +118,7 @@ __all__ = [
     "tail_stability",
     "tail_thresholds",
     "var_es",
+    "worst_days",
     "worst_periods",
     "walk_forward",
     "walk_forward_weights",

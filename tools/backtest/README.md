@@ -219,6 +219,33 @@ How to read it:
 - `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.
 - `seed`, `paths` and `block` are arguments; record them with the result.
 
+### Who and what made the losses
+
+Three more functions read the `Result` itself (its P&L split, positions and daily exposure). They
+estimate nothing, so they have no ranges.
+
+```python
+from backtest import drawdown_breakdown, exposure, worst_days
+
+worst_days(res)  # date | day_return | instrument | price | cashflow | cost | pnl
+drawdown_breakdown(res)  # rank | peak | trough | depth | instrument | price | cashflow | cost | pnl
+exposure(res)  # mean_gross, max_gross, mean_net, ..., largest_short, top_instrument, top_share
+```
+
+| name | what it gives |
+|---|---|
+| `worst_days(res, top=10)` | the worst days, one row per instrument, with the day's loss split into price move, cashflow (dividends, carry) and cost (trading cost and the borrow fee of a short), as fractions of the previous NAV |
+| `drawdown_breakdown(res, top=5)` | the same split over each of the deepest drawdowns, from the day after the peak to the trough, as fractions of the NAV at the peak |
+| `exposure(res)` | gross and net exposure over NAV (mean and extremes), the share of days in the market, the largest long and the largest short weight with their instrument and day, and the share of the total P&L made by one instrument |
+
+- The split adds up: `pnl` summed over a day is `day_return`, and over a drawdown it is minus
+  `depth`.
+- `largest_short` is the number to stress. An adverse move of `x` on a position loses `x` times
+  its weight; a long cannot lose more than its weight, a short can. A squeeze that doubles the
+  price loses the whole `largest_short`, and no statistic of a run that had no squeeze shows it.
+- `top_share` near 1 says one name made the result; read the run without it before trusting
+  the rest.
+
 ## Evaluating a family of strategies
 
 The evaluation layer comes from one source: Daniel and Paleologo, "Backtesting: Evaluating
