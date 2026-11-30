@@ -103,3 +103,39 @@ def test_break_even_cost_without_a_range() -> None:
     assert out["multiple"] is not None  # one costly day in three hundred
     assert (out["lo"], out["hi"]) == (None, None)
     assert out["note"] == "too few costly days: no range"
+
+
+def test_compare_keeps_the_order_and_every_figure() -> None:
+    runs = {"z later": _run(15), "a base": _run(5)}
+    table = compare(runs, base="a base")
+    assert table["variant"].to_list() == ["z later", "a base"]
+    late, base = metrics(runs["z later"]), metrics(runs["a base"])
+    row = table.row(0, named=True)
+    for key in ("total_return", "ann_return", "ann_vol", "turnover", "cost_drag"):
+        assert row[key] == pytest.approx(late[key])
+    assert row["return_change"] == pytest.approx(late["ann_return"] - base["ann_return"])
+
+
+def test_break_even_range_and_notes() -> None:
+    res = _run(5)
+    cost = res.daily["cost"].to_numpy()
+    gross = res.daily["pnl"].to_numpy() + cost
+    from backtest.risk import stationary_bootstrap
+
+    idx = stationary_bootstrap(cost.size, paths=300, block=5.0, seed=3)
+    draws = gross[idx].sum(axis=1) / cost[idx].sum(axis=1)
+    out = break_even_cost(res, paths=300, block=5.0, seed=3)
+    assert (out["lo"], out["hi"]) == pytest.approx(tuple(np.quantile(draws, (0.05, 0.95))))
+
+    class Monthly(Strategy):
+        def on_day(self, ctx: Context) -> dict[str, float] | None:
+            i = DAYS.index(ctx.date)
+            return {"XYZ": 10.0 + i // 30} if i % 30 == 0 else None
+
+    few = break_even_cost(run(Monthly(), _market(), capital=10_000, costs=BpsCost(5)), paths=100)
+    assert few["lo"] is not None
+    assert few["note"] == "few costly days"  # ten days with a cost
+    losing = break_even_cost(
+        run(Monthly(), _market(-0.004), capital=10_000, costs=BpsCost(5)), paths=100
+    )
+    assert losing["note"] == "the run loses before costs; few costly days"

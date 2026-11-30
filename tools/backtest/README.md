@@ -294,12 +294,15 @@ break_even_cost(runs["base"])  # {"multiple": ..., "lo": ..., "hi": ..., "note":
 - An assumption is something the idea does not choose: the cost level, the borrow fee, the fill
   delay, dividends in or out of the market. The experiment re-runs once per assumption; `compare`
   puts the runs in one table against the first (or `base=`).
-- `break_even_cost` is the P&L before costs over the costs paid: the multiple of its costs at
-  which the run ends flat, with the usual range. Under 2, a doubling of costs kills the idea.
-  It holds the positions fixed, which is exact when sizes do not depend on NAV.
-- These variants are not candidates. The strategy took the same decisions in each, so they do
-  not enter the haircut below. A change that alters the decisions (a parameter, a universe, a
-  signal) is a candidate and belongs in `evaluate`.
+- `break_even_cost` is the P&L before costs over the costs paid (trading costs and borrow fees
+  together), with the usual range: under 2, a doubling of every cost takes the whole result.
+  It holds the positions fixed. For fixed sizes a re-run at the multiple ends flat; for a run
+  sized from its NAV (`run_weights`) it is a first reading that can be tens of percent off in
+  either direction, so re-run at the multiple to check it.
+- These runs are stress tests of one idea, not candidates, and stay out of the haircut below on
+  one condition: the assumption you report was fixed before the runs. If you pick the run to
+  report by its result (the better of `delay=0` and `delay=1`, say), they are candidates and
+  belong in `evaluate`, like any change of parameter, universe or signal.
 
 ## Evaluating a family of strategies
 
