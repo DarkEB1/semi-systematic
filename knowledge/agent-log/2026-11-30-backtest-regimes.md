@@ -32,6 +32,9 @@ regime. No skill or loop.
 - No tests and no ranges. A row counts its `episodes` (separate runs of consecutive days) and is
   noted "few episodes" under five, the count ADR-0017 uses for separate events. The plan ruled
   out "significant" claims: a regime with three episodes is three observations.
+- A regime of constant returns (cash at a fixed rate) has zero volatility and no Sharpe; the
+  rounding of a standard deviation is not risk. NaN labels are missing like None, and a window
+  that ends before it starts is refused. These came out of the review of the PR.
 - The worst drawdown is taken inside one episode and not joined across episodes: days between
   two episodes belong to another regime.
 - The cut points of `vol_regimes` come from the whole sample; the docstring says the labels
@@ -40,7 +43,7 @@ regime. No skill or loop.
 
 ## Summary
 
-Done: `by_regime`, `calendar_years`, `date_windows`, `vol_regimes`, version 0.13.0, 6 tests,
+Done: `by_regime`, `calendar_years`, `date_windows`, `vol_regimes`, version 0.13.0, 10 tests,
 README. Nothing was run on real data.
 
 ## Files touched

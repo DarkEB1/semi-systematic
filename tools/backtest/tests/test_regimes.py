@@ -111,3 +111,43 @@ def test_vol_regimes_follow_the_trailing_volatility() -> None:
     for window in (1, 901):
         with pytest.raises(ValueError, match="window"):
             vol_regimes(r, window=window)
+
+
+def test_a_constant_regime_has_no_sharpe() -> None:
+    for constant in ([0.01] * 10, [0.001] * 252, [0.0001] * 63):
+        row = by_regime(constant, ["cash"] * len(constant), lag=0).row(0, named=True)
+        assert (row["vol"], row["sharpe"]) == (0.0, None)
+    rng = np.random.default_rng(0)
+    mixed = np.r_[np.full(30, 0.0001), rng.normal(0.0, 0.01, 30)]
+    cash, risk = by_regime(mixed, ["cash"] * 30 + ["risk"] * 30, lag=0).rows(named=True)
+    assert cash["sharpe"] is None
+    assert risk["sharpe"] is not None
+
+
+def test_episodes_and_their_drawdowns() -> None:
+    joined = by_regime([0.10, -0.05, 0.0, -0.05], ["a", "a", "b", "a"], lag=0).row(0, named=True)
+    assert joined["episodes"] == 2  # one day of another regime splits them
+    assert joined["worst_drawdown"] == pytest.approx(0.05)  # not 0.0975 across the two
+    opening = by_regime([-0.05, 0.01], ["a", "a"], lag=0).row(0, named=True)
+    assert opening["worst_drawdown"] == pytest.approx(0.05)  # from the NAV the episode opens at
+    five = by_regime([0.01] * 9, ["a", "b"] * 4 + ["a"], lag=0).rows(named=True)
+    assert [(row["episodes"], row["note"]) for row in five] == [(5, ""), (4, "few episodes")]
+
+
+def test_missing_labels_and_bad_windows() -> None:
+    nan = float("nan")
+    table = by_regime(R, [nan, "a", "a", None, "a", nan], lag=0)
+    assert table.select("regime", "days").rows() == [("a", 3)]
+    start, end = dt.date(2026, 1, 2), dt.date(2025, 12, 31)
+    with pytest.raises(ValueError, match="ends before it starts"):
+        date_windows([start], {"back": (start, end)})
+
+
+def test_vol_regimes_label_every_day_from_its_own_window() -> None:
+    r = np.random.default_rng(7).normal(0.0, 0.01, 50)
+    trailing = np.array([np.std(r[t - 9 : t + 1], ddof=1) for t in range(9, 50)])
+    low, high = np.quantile(trailing, (1 / 3, 2 / 3))
+    expected = ["calm" if v <= low else "normal" if v <= high else "turbulent" for v in trailing]
+    assert vol_regimes(r, window=10) == [None] * 9 + expected
+    flat = vol_regimes(np.r_[np.zeros(60), r], window=10)
+    assert flat[9:60] == ["calm"] * 51  # equal volatilities stay in the first group
