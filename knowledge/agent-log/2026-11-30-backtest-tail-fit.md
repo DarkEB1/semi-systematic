@@ -60,4 +60,4 @@ README. The tests use samples with a known tail shape. Nothing was run on real d
 
 ## PR
 
-To be linked.
+[#29](https://github.com/DarkEB1/semi-systematic/pull/29)
