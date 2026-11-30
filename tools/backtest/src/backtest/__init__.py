@@ -32,7 +32,7 @@ The evaluation layer (Daniel and Paleologo, ADR-0013) works on numpy arrays: ``w
 the ``Result`` of every candidate tried.
 
 The risk layer (ADR-0017) reads a finished run: ``var_es``, ``sharpe_range``,
-``drawdowns`` and ``drawdown_risk`` take ``res.returns``.
+``drawdowns``, ``drawdown_risk``, ``shape`` and ``worst_periods`` take ``res.returns``.
 """
 
 from __future__ import annotations
@@ -54,12 +54,12 @@ from backtest.market import LookaheadError, Market, MarketView
 from backtest.metrics import metrics
 from backtest.pnl import information_coefficient, net_pnl, risk_scaled
 from backtest.result import Result
-from backtest.risk import drawdown_risk, drawdowns, sharpe_range, var_es
+from backtest.risk import drawdown_risk, drawdowns, shape, sharpe_range, var_es, worst_periods
 from backtest.splits import purged_kfold, walk_forward
 from backtest.strategy import Context, Strategy
 from backtest.weights import TargetWeights, run_weights
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 __all__ = [
     "BorrowCost",
     "BpsCost",
@@ -94,10 +94,12 @@ __all__ = [
     "run_weights",
     "save_scores",
     "scores",
+    "shape",
     "sharpe_range",
     "sharpe_se",
     "subgaussian_lower_bounds",
     "var_es",
+    "worst_periods",
     "walk_forward",
     "walk_forward_weights",
 ]

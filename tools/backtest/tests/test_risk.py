@@ -8,7 +8,7 @@ import math
 import numpy as np
 import numpy.typing as npt
 import pytest
-from backtest import drawdown_risk, drawdowns, sharpe_range, var_es
+from backtest import drawdown_risk, drawdowns, shape, sharpe_range, var_es, worst_periods
 from backtest.risk import stationary_bootstrap
 
 
@@ -238,3 +238,117 @@ def test_planning_drawdown_needs_five_horizons() -> None:
     r = np.random.default_rng(1).normal(0.0, 0.01, 1260)
     assert drawdown_risk(r[:1259], paths=50)["planning_p95"] is None
     assert drawdown_risk(r, paths=50)["planning_p95"] is not None
+
+
+def _shape(returns: npt.ArrayLike) -> dict[str, tuple[float, str]]:
+    return {name: (value, note) for name, value, note in shape(returns).rows()}
+
+
+def test_shape_of_a_symmetric_series_by_hand() -> None:
+    out = _shape([-0.02, -0.01, 0.0, 0.01, 0.02])
+    assert out["mean"][0] == pytest.approx(0.0, abs=1e-15)
+    assert out["vol"][0] == pytest.approx(math.sqrt(1e-3 / 4))
+    assert out["quantile_skew"][0] == pytest.approx(0.0, abs=1e-12)
+    assert out["tail_ratio"][0] == pytest.approx(1.0)
+    assert out["skew"][0] == pytest.approx(0.0, abs=1e-12)
+    assert out["excess_kurtosis"][0] == pytest.approx(1.7 - 3)
+    assert out["largest_day_share"] == (
+        pytest.approx(0.4),
+        "volatility and Sharpe depend on single days",
+    )
+    assert out["autocorrelation"] == (pytest.approx(0.4), "check for stale prices or look-ahead")
+
+
+def test_shape_sign_of_the_skews() -> None:
+    r = np.random.default_rng(0).exponential(0.01, 4000)  # long right tail
+    assert _shape(r)["quantile_skew"][0] > 0.2
+    assert _shape(r)["tail_ratio"][0] != _shape(r)["tail_ratio"][0]  # no losing day: no ratio
+    assert _shape(r - 0.01)["tail_ratio"][0] > 1.5
+    assert _shape(-r)["quantile_skew"][0] < -0.2
+    assert _shape(-r)["skew"][0] < -1
+
+
+def test_shape_flags_a_series_made_by_one_day() -> None:
+    r = np.random.default_rng(1).normal(0.0, 0.01, 2000)
+    assert [note for _, note in _shape(r).values()] == [""] * 10
+    r[700] = -0.60
+    out = _shape(r)
+    assert out["excess_kurtosis"][1] == "one day sets it, ignore it"
+    assert out["largest_day_share"][0] > 0.5
+    assert abs(out["quantile_skew"][0]) < 0.1  # the quantile figure does not move
+
+
+def test_sharpe_without_the_best_days() -> None:
+    r = [0.05] * 5 + [-0.001, 0.001] * 10
+    out = _shape(r)
+    assert out["sharpe"][0] > 5
+    assert out["sharpe_ex_best"][0] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_worst_periods_by_hand() -> None:
+    r = [0.10, -0.10, -0.12, 0.30, -0.05]
+    table = worst_periods(r, windows=(1, 2, 9))
+    assert table.rows() == [
+        (1, pytest.approx(0.12), 2, 2),
+        (2, pytest.approx(1 - 0.9 * 0.88), 1, 2),
+    ]
+    days = [dt.date(2026, 1, 5) + dt.timedelta(days=i) for i in range(5)]
+    assert worst_periods(r, days, windows=(2,)).row(0)[2:] == (days[1], days[2])
+    assert worst_periods([0.01, 0.02], windows=(1,))["loss"][0] == pytest.approx(-0.01)
+
+
+@pytest.mark.parametrize("n", [10, 252])
+def test_shape_of_a_constant_series_is_nan_without_notes(n: int) -> None:
+    out = _shape([0.01] * n)
+    assert out["mean"][0] == pytest.approx(0.01)
+    assert out["vol"] == (0.0, "")
+    for name in ("sharpe", "sharpe_ex_best", "skew", "excess_kurtosis", "autocorrelation"):
+        assert math.isnan(out[name][0])
+        assert out[name][1] == ""
+
+
+def test_shape_values_by_hand() -> None:
+    out = {name: value for name, value, _ in shape([0.01, 0.03], periods_per_year=4).rows()}
+    assert out["sharpe"] == pytest.approx(0.02 / math.sqrt(2e-4) * 2)
+    assert math.isnan(out["sharpe_ex_best"])
+    assert _shape([0.0, 0.0, 1.0])["skew"][0] == pytest.approx(1 / math.sqrt(2))  # population
+    assert math.isnan(_shape([0.01, -0.01] * 3)["sharpe_ex_best"][0])  # six days: nothing left
+    seven = [0.01, -0.01, 0.02, -0.02, 0.03, -0.03, 0.04]
+    assert not math.isnan(_shape(seven)["sharpe_ex_best"][0])
+    assert math.isnan(_shape([-0.01, -0.02, -0.03, -0.015])["tail_ratio"][0])  # no winning day
+
+
+def test_single_day_flags_use_deviations_from_the_mean() -> None:
+    r = 0.0002 + np.random.default_rng(2).normal(0.0, 1e-5, 2000)
+    r[700] = 0.001  # small beside the sum of squared returns, large beside the volatility
+    out = _shape(r)
+    assert out["largest_day_share"][1] == "volatility and Sharpe depend on single days"
+    assert out["excess_kurtosis"][1] == "one day sets it, ignore it"
+
+
+def test_shape_thresholds() -> None:
+    def flags(big: float) -> tuple[str, str]:
+        out = _shape([0.01, 0.01, -0.01, -0.01] * 5 + [big, -big])
+        return out["largest_day_share"][1], out["excess_kurtosis"][1]
+
+    assert flags(0.01) == ("", "")  # every day holds 1/22
+    assert flags(0.02)[0] != ""  # 4 / 28 of the squares
+    assert flags(0.02)[1] == ""  # 16 / 52 of the fourth powers
+    alone = _shape([0.01, 0.01, -0.01, -0.01] * 5 + [0.03])  # about 0.8 of the fourth powers
+    assert alone["excess_kurtosis"][1] == "one day sets it, ignore it"
+    up_down = _shape([0.01, -0.01] * 50)["autocorrelation"]
+    assert up_down[0] < -0.9
+    assert up_down[1] == "check for stale prices or look-ahead"
+    mild = _shape([0.01, 0.01, 0.01, -0.01, -0.01, -0.01] * 20)["autocorrelation"]
+    assert 0.1 < mild[0] < 0.4
+    assert mild[1] != ""
+
+
+def test_worst_periods_full_run_and_total_loss() -> None:
+    assert worst_periods([0.10, -0.10, -0.12], windows=(3,)).rows() == [
+        (3, pytest.approx(1 - 1.1 * 0.9 * 0.88), 0, 2)
+    ]
+    assert worst_periods([0.1, -1.0, 0.05, -0.2], windows=(1, 2)).rows() == [
+        (1, pytest.approx(1.0), 1, 1),
+        (2, pytest.approx(1.0), 0, 1),
+    ]

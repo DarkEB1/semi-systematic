@@ -113,7 +113,7 @@ The risk layer reads a finished run and never touches the engine
 daily returns as an array, so they also work on returns that did not come from this engine.
 
 ```python
-from backtest import drawdown_risk, drawdowns, sharpe_range, var_es
+from backtest import drawdown_risk, drawdowns, shape, sharpe_range, var_es, worst_periods
 
 var_es(
     res.returns
@@ -123,6 +123,8 @@ drawdowns(
     res.returns, res.daily["date"]
 )  # peak | trough | recovery | depth | days_down | days_to_recover
 drawdown_risk(res.returns)  # max_drawdown, under_water, percentile, planning_median, planning_p95
+shape(res.returns, periods_per_year=260)  # statistic | value | note
+worst_periods(res.returns, res.daily["date"])  # days | loss | start | end
 ```
 
 | name | what it gives | source |
@@ -131,6 +133,8 @@ drawdown_risk(res.returns)  # max_drawdown, under_water, percentile, planning_me
 | `sharpe_range(returns)` | the annualised Sharpe ratio of one pre-chosen strategy | Lo 2002 for why it needs an interval |
 | `drawdowns(returns, dates, top=5)` | the deepest falls from a high: when each began, bottomed and was regained | the usual definition, e.g. Magdon-Ismail and Atiya 2004, "Maximum Drawdown" |
 | `drawdown_risk(returns, horizon=252)` | the worst drawdown, the share of days under water, where the worst drawdown sits among resampled histories, and the drawdown to plan for over a year if the edge were not there | bootstrap of the drawdown, Politis and Romano 1994 |
+| `shape(returns)` | mean, volatility, Sharpe with and without the five best days, skew from quantiles and from moments, excess kurtosis, the largest day's share of the squared deviations from the mean, first-lag autocorrelation; a note on each figure a single day or stale prices make unreliable | Cont 2001; Hinkley 1975 (quantile skew); Embrechts, Kluppelberg and Mikosch 1997, 6.2.6 (max-to-sum ratio); Lo 2002 |
+| `worst_periods(returns, dates, windows=(1, 5, 21))` | the worst compounded loss over any 1, 5 and 21 consecutive days, and when | standard practice |
 | `backtest.risk.stationary_bootstrap(n)` | the resampled histories behind every range | Politis and Romano 1994 |
 
 How to read it:
@@ -154,6 +158,11 @@ How to read it:
   set to zero; they need a run of at least five years. Setting the mean to zero and the factor of
   five are this tool's defaults, not from a source. Depths are positive fractions here; `metrics`
   reports `max_drawdown` as a negative number.
+- In `shape`, trust `quantile_skew` and `tail_ratio` before `skew` and `excess_kurtosis`: the
+  moment figures are set by the largest day on a heavy tail. A note on `largest_day_share` (over
+  0.1) says volatility and Sharpe rest on single days; a note on `autocorrelation` (beyond 0.1
+  either way) points to stale prices or look-ahead before anything else. The thresholds are this
+  tool's defaults. `shape` gives no ranges.
 - `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.
 - `seed`, `paths` and `block` are arguments; record them with the result.
 
