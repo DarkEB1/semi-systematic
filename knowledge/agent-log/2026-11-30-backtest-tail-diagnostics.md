@@ -55,4 +55,4 @@ is complete (`tail_fit`, `tail_thresholds`, `tail_risk`, `future_worst`, `tail_s
 
 ## PR
 
-To be linked.
+[#32](https://github.com/DarkEB1/semi-systematic/pull/32)
