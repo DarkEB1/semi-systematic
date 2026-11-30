@@ -246,6 +246,35 @@ exposure(res)  # mean_gross, max_gross, mean_net, ..., largest_short, top_instru
 - `top_share` near 1 says one name made the result; read the run without it before trusting
   the rest.
 
+### By market regime
+
+```python
+from backtest import by_regime, calendar_years, date_windows, vol_regimes
+
+dates = res.daily["date"].to_list()
+by_regime(res.returns, calendar_years(dates), lag=0)  # one row per year
+by_regime(res.returns, vol_regimes(benchmark_returns))  # calm | normal | turbulent
+crises = {"covid": (dt.date(2020, 2, 20), dt.date(2020, 4, 30))}
+by_regime(res.returns, date_windows(dates, crises), lag=0)
+by_regime(res.returns, my_labels)  # any label per day the experiment can date
+```
+
+`by_regime` returns `regime | days | share | episodes | total_return | mean_return | vol | sharpe |
+worst_day | worst_drawdown | note`, one row per label.
+
+- The labels are yours. The tool has no market data of its own, so a regime of rates, of a
+  benchmark or of a risk indicator is a list of labels the experiment builds. The three helpers
+  cover calendar years, periods you name and three groups of trailing volatility (of any return
+  series you pass, the run's own included).
+- A label is what was known at that day's close. `by_regime` applies it to the next day's
+  return (`lag=1`), so a label computed from a day's data never meets that day's return. Use
+  `lag=0` only for labels fixed in advance (years) or periods named after the fact, and read the
+  latter as "what the run did then", never as a signal.
+- The table describes and does not test. Read `episodes` first: the days of a regime come in
+  runs, and a regime seen in three runs is three observations however many days they hold. Under
+  five the row is noted "few episodes".
+- `worst_drawdown` is taken inside one episode; a fall that spans two episodes is not joined up.
+
 ## Evaluating a family of strategies
 
 The evaluation layer comes from one source: Daniel and Paleologo, "Backtesting: Evaluating
