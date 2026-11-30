@@ -133,6 +133,7 @@ def drawdowns(
     regained. ``depth`` is the fall from peak to trough as a positive fraction. ``peak``, ``trough``
     and ``recovery`` are row positions, or the entries of ``dates`` when given; ``peak`` is null
     when the high is the starting capital, ``recovery`` when the run ends under water.
+    The definition is the usual one (e.g. Magdon-Ismail and Atiya 2004, "Maximum Drawdown").
     """
     wealth = _wealth(_finite(returns)[None, :])[0]
     under = np.flatnonzero(wealth < np.maximum.accumulate(wealth))
@@ -172,13 +173,15 @@ def drawdown_risk(
     - ``max_drawdown``: the deepest fall from a high, as a positive fraction.
     - ``under_water``: the share of days spent below an earlier high.
     - ``percentile``: the share of resampled histories of the same length whose worst drawdown
-      is no deeper. The realised figure is one draw: a low percentile says the run was lucky.
+      is no deeper. A low value says the losing days fell in a lucky order. It is a rough guide
+      and not a probability; the histories keep the run's mean, so it does not detect tuning.
     - ``planning_median``, ``planning_p95``: the median and the 95th percentile of the worst
       drawdown over ``horizon`` days on histories resampled with the mean return set to zero,
       that is, if the edge were not there. None when the run is shorter than five horizons.
 
-    The resampling is the stationary bootstrap; it cannot produce a day worse than the worst day
-    of the run.
+    The resampling is the stationary bootstrap (Politis and Romano 1994); it cannot produce a day
+    worse than the worst day of the run. The zero mean and the five horizons are this tool's
+    defaults, not from a source.
     """
     r = _finite(returns)
     idx = stationary_bootstrap(r.size, paths=paths, block=block, seed=seed)

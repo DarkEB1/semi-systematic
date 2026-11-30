@@ -129,7 +129,7 @@ drawdown_risk(res.returns)  # max_drawdown, under_water, percentile, planning_me
 |---|---|---|
 | `var_es(returns, levels)` | the one-day loss not exceeded on `level` of days (`var`) and the mean loss on the worst `1 - level` share of days (`es`), as fractions of NAV, at 95%, 97.5% and 99% | empirical quantile and tail mean; Artzner et al. 1999, Acerbi and Tasche 2002 |
 | `sharpe_range(returns)` | the annualised Sharpe ratio of one pre-chosen strategy | Lo 2002 for why it needs an interval |
-| `drawdowns(returns, dates, top=5)` | the deepest falls from a high: when each began, bottomed and was regained | standard practice |
+| `drawdowns(returns, dates, top=5)` | the deepest falls from a high: when each began, bottomed and was regained | the usual definition, e.g. Magdon-Ismail and Atiya 2004, "Maximum Drawdown" |
 | `drawdown_risk(returns, horizon=252)` | the worst drawdown, the share of days under water, where the worst drawdown sits among resampled histories, and the drawdown to plan for over a year if the edge were not there | bootstrap of the drawdown, Politis and Romano 1994 |
 | `backtest.risk.stationary_bootstrap(n)` | the resampled histories behind every range | Politis and Romano 1994 |
 
@@ -147,10 +147,13 @@ How to read it:
   gives. The gap to the empirical figure is the measure of the fat tail; they are never a risk
   figure.
 - The worst drawdown of a run is one draw, and the figure most flattered by tuning.
-  `percentile` says where it sits among resampled histories of the same length (low: the run was
-  lucky). `planning_median` and `planning_p95` are the worst drawdown over a year when the mean
-  return is set to zero; they need a run of at least five years. Depths are positive fractions
-  here; `metrics` reports `max_drawdown` as a negative number.
+  `percentile` says where it sits among resampled histories of the same length (low: the losing
+  days fell in a lucky order). It is a rough guide, not a probability, and the resampled histories
+  keep the run's own mean, so it says nothing about a mean flattered by tuning.
+  `planning_median` and `planning_p95` are the worst drawdown over a year when the mean return is
+  set to zero; they need a run of at least five years. Setting the mean to zero and the factor of
+  five are this tool's defaults, not from a source. Depths are positive fractions here; `metrics`
+  reports `max_drawdown` as a negative number.
 - `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.
 - `seed`, `paths` and `block` are arguments; record them with the result.
 

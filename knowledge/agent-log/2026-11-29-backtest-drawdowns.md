@@ -58,4 +58,4 @@ checked against a direct simulation of independent normal returns. Nothing was r
 
 ## PR
 
-To be linked.
+[#27](https://github.com/DarkEB1/semi-systematic/pull/27)

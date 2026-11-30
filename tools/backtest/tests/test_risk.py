@@ -215,3 +215,26 @@ def test_planning_drawdown_ignores_the_edge() -> None:
     flat, lucky = drawdown_risk(r, paths=200), drawdown_risk(r + 0.002, paths=200)
     assert lucky["planning_p95"] == pytest.approx(flat["planning_p95"])
     assert lucky["max_drawdown"] < flat["max_drawdown"]  # type: ignore[operator]
+
+
+def test_drawdowns_are_ordered_by_depth_not_by_date() -> None:
+    late = [0.10, -0.05, 0.30, -0.10, -0.10]  # the deeper fall comes second in time
+    table = drawdowns(late)
+    assert table["depth"].to_list() == pytest.approx([0.19, 0.05])
+    assert table["peak"].to_list() == [2, 0]
+    assert drawdowns(late, top=1)["peak"].to_list() == [2]
+
+
+def test_percentile_is_high_when_the_losses_came_together() -> None:
+    together, spread = np.full(400, 0.004), np.full(400, 0.004)
+    together[200:219] = -0.02
+    spread[10::20][:19] = -0.02
+    high = drawdown_risk(together, paths=500)["percentile"]
+    low = drawdown_risk(spread, paths=500)["percentile"]
+    assert high > 0.7 > low  # type: ignore[operator]
+
+
+def test_planning_drawdown_needs_five_horizons() -> None:
+    r = np.random.default_rng(1).normal(0.0, 0.01, 1260)
+    assert drawdown_risk(r[:1259], paths=50)["planning_p95"] is None
+    assert drawdown_risk(r, paths=50)["planning_p95"] is not None
