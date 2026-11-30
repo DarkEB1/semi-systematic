@@ -114,7 +114,7 @@ daily returns as an array, so they also work on returns that did not come from t
 
 ```python
 from backtest import drawdown_risk, drawdowns, shape, sharpe_range, var_es, worst_periods
-from backtest import tail_fit, tail_thresholds
+from backtest import future_worst, tail_fit, tail_risk, tail_thresholds
 
 var_es(
     res.returns
@@ -128,6 +128,8 @@ shape(res.returns, periods_per_year=260)  # statistic | value | note
 worst_periods(res.returns, res.daily["date"])  # days | loss | start | end
 tail_fit(res.returns)  # threshold, exceedances, events, xi, xi_lo, xi_hi, beta, hill, note
 tail_thresholds(res.returns)  # exceedances | threshold | events | xi | beta | hill | note
+tail_risk(res.returns)  # level | empirical_var | ... | gpd_var | gpd_es | var_xi_0.25 | note
+future_worst(res.returns)  # worst_day, chance_of_new_worst, median, p95 and their ranges
 ```
 
 | name | what it gives | source |
@@ -140,6 +142,8 @@ tail_thresholds(res.returns)  # exceedances | threshold | events | xi | beta | h
 | `worst_periods(returns, dates, windows=(1, 5, 21))` | the worst compounded loss over any 1, 5 and 21 consecutive days, and when | standard practice |
 | `tail_fit(returns, share=0.10)` | the shape `xi` and scale `beta` of a generalised Pareto distribution fitted to the losses beyond the 90th percentile, with the range of `xi` and the Hill estimate as a cross-check | peaks over threshold: Embrechts, Kluppelberg and Mikosch 1997, 6.4 and 6.5; McNeil and Frey 2000; Hill 1975 |
 | `tail_thresholds(returns, counts)` | the same fit at several numbers of exceedances, under the same event rules | Coles 2001, 4.3 |
+| `tail_risk(returns, levels)` | value at risk and expected shortfall at 97.5%, 99% and 99.9% from the tail fit, with ranges, beside the empirical and normal figures and the value at risk with the shape fixed at 0.25 and 0.33 | McNeil and Frey 2000, section 2 |
+| `future_worst(returns, horizon=252)` | the worst day of the run, the chance that the next year holds a worse one, and the median and 95th percentile of the largest loss of the next year | records of an exchangeable sequence and the Poisson-GPD model: Embrechts, Kluppelberg and Mikosch 1997, chapter 6; Coles 2001, 4.3.3 |
 | `gpd_fit(excess)` | the maximum-likelihood fit itself, for any excesses, with `xi` kept between -0.5 and 2 | Hosking and Wallis 1987 for the starting point; Smith 1985 for the lower limit |
 | `backtest.risk.stationary_bootstrap(n)` | the resampled histories behind every range | Politis and Romano 1994 |
 
@@ -183,6 +187,17 @@ How to read it:
   can still raise it by up to about 0.1. The range leaves
   out resampled histories that give no fit, and is not given when they are more than 2% of all.
   In practice a range needs about 1000 days, fewer for a heavy tail.
+- `tail_risk` is where a loss beyond the worst day of the run can appear: `gpd_var` and `gpd_es`
+  extend the fitted tail past the data. Read three columns together: the fitted figure with
+  its range, the empirical one (missing when the run is too short to have seen the level), and
+  `var_xi_0.25` and `var_xi_0.33`, which fix the shape at that of a Student t with 4 and 3
+  degrees of freedom. When the fitted shape is thin, the two reference columns are the cautious
+  reading. The ranges cover the truth less often than 90% at 99% and beyond. There is no fitted
+  figure for an event rarer than once in ten times the length of the run.
+- `future_worst` answers "how bad can the next year's worst day be". `chance_of_new_worst` needs
+  no model: after 1000 days, the next 252 hold a new worst day with probability 252 / 1252.
+  `median` and `p95` come from the tail fit and assume the next year is like the run: the
+  same volatility and the same rate of bad days.
 - `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.
 - `seed`, `paths` and `block` are arguments; record them with the result.
 

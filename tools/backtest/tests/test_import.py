@@ -6,7 +6,7 @@ import backtest
 
 
 def test_import() -> None:
-    assert backtest.__version__ == "0.8.0"
+    assert backtest.__version__ == "0.9.0"
     assert set(backtest.__all__) >= {
         "Cash",
         "Instrument",
@@ -19,6 +19,8 @@ def test_import() -> None:
         "drawdowns",
         "shape",
         "tail_fit",
+        "tail_risk",
+        "future_worst",
     }
     for name in backtest.__all__:
         assert hasattr(backtest, name)
