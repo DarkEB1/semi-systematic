@@ -24,6 +24,10 @@ FEW_EVENTS = 20  # fewer separate tail events than this: the figure is flagged
 MIN_EVENTS = 5  # fewer than this: no figure is given
 EVENT_GAP = 5  # tail days more than this many days apart are separate events
 MIN_HORIZONS = 5  # a drawdown over a horizon is resampled only from a run this many times longer
+ONE_DAY_VOL = 0.1  # one day holds more than this share of the squared returns: flagged
+ONE_DAY_KURTOSIS = 0.5  # one day holds more than this share of the fourth powers: flagged
+AUTOCORRELATED = 0.1  # a first-lag autocorrelation larger than this in size: flagged
+BEST_DAYS = 5  # the Sharpe ratio is also given without this many best days
 
 
 def stationary_bootstrap(
@@ -200,7 +204,96 @@ def drawdown_risk(
     return out
 
 
+def shape(returns: npt.ArrayLike, *, periods_per_year: float = 252.0) -> pl.DataFrame:
+    """The shape of the daily returns and what a single day does to it: ``statistic, value, note``.
+
+    - ``mean``, ``vol``: per day. ``sharpe``: annualised. ``sharpe_ex_best``: the same without the
+      five best days, to show whether the edge is a handful of days.
+    - ``quantile_skew``: ``(q95 + q05 - 2 * median) / (q95 - q05)``, between -1 and 1 (Hinkley
+      1975); negative when the bad days reach further than the good ones. ``tail_ratio``:
+      ``q95 / -q05``. Both use quantiles only, so one extreme day cannot set them.
+    - ``skew``, ``excess_kurtosis``: the moment versions (Cont 2001, "Empirical properties of
+      asset returns"). On a heavy tail they are set by the largest day and do not settle.
+    - ``largest_day_share``: the largest squared return over the sum of squared returns, the
+      max-to-sum ratio of Embrechts, Kluppelberg and Mikosch (1997, section 6.2.6).
+    - ``autocorrelation``: of the returns at one day's lag (Lo 2002 for its effect on the Sharpe).
+
+    A note marks a figure to distrust: volatility and Sharpe when one day holds over 10% of the
+    squared returns, kurtosis when one day holds over half of the fourth powers, everything
+    when the autocorrelation is beyond 0.1 either way (stale prices or look-ahead are the usual
+    causes). The three thresholds and the five days are this tool's defaults, not from a source.
+    """
+    r = _finite(returns)
+    dev = r - r.mean()
+    var = float((dev**2).mean())
+    q05, q50, q95 = (float(q) for q in np.quantile(r, (0.05, 0.5, 0.95)))
+    rest = np.sort(r)[:-BEST_DAYS]
+    share2 = _ratio(float((r**2).max()), float((r**2).sum()))
+    share4 = _ratio(float((r**4).max()), float((r**4).sum()))
+    rho = _ratio(float((dev[1:] * dev[:-1]).sum()), float((dev**2).sum()))
+    one_day = "one day sets it, ignore it" if share4 > ONE_DAY_KURTOSIS else ""
+    scale = float(np.sqrt(periods_per_year))
+    rows = [
+        ("mean", float(r.mean()), ""),
+        ("vol", float(r.std(ddof=1)), ""),
+        ("sharpe", _ratio(float(r.mean()), float(r.std(ddof=1))) * scale, ""),
+        (
+            "sharpe_ex_best",
+            _ratio(float(rest.mean()), float(rest.std(ddof=1))) * scale
+            if rest.size > 1
+            else np.nan,
+            "",
+        ),
+        ("quantile_skew", _ratio(q95 + q05 - 2 * q50, q95 - q05), ""),
+        ("tail_ratio", _ratio(q95, -q05) if q05 < 0 else np.nan, ""),
+        ("skew", _ratio(float((dev**3).mean()), var**1.5), ""),
+        ("excess_kurtosis", _ratio(float((dev**4).mean()), var**2) - 3, one_day),
+        (
+            "largest_day_share",
+            share2,
+            "volatility and Sharpe depend on single days" if share2 > ONE_DAY_VOL else "",
+        ),
+        (
+            "autocorrelation",
+            rho,
+            "check for stale prices or look-ahead" if abs(rho) > AUTOCORRELATED else "",
+        ),
+    ]
+    return pl.DataFrame(rows, schema=["statistic", "value", "note"], orient="row")
+
+
+def worst_periods(
+    returns: npt.ArrayLike,
+    dates: Sequence[object] | None = None,
+    *,
+    windows: tuple[int, ...] = (1, 5, 21),
+) -> pl.DataFrame:
+    """The worst loss over any run of consecutive days, one row per window: ``days, loss, start, end``.
+
+    ``loss`` is the compounded return over the worst ``days`` consecutive days, as a positive
+    fraction (negative if no such run lost money). ``start`` and ``end`` are its first and last
+    day, as row positions or as the entries of ``dates``. The windows overlap, so the worst five
+    days are at least as bad as the worst calendar week. A window longer than the run has no row.
+    """
+    wealth = _wealth(_finite(returns)[None, :])[0]
+    rows = []
+    for days in windows:
+        if not 1 <= days < wealth.size:
+            continue
+        over = wealth[days:] / wealth[:-days] - 1
+        start = int(np.argmin(over))
+        rows.append(
+            {"days": days, "loss": -float(over[start]), "start": start, "end": start + days - 1}
+        )
+    table = pl.DataFrame(rows, schema=_WORST)
+    if dates is None:
+        return table
+    day = pl.Series(list(dates))
+    return table.with_columns(day.gather(table[c]).alias(c) for c in ("start", "end"))
+
+
 _FIGURES = ("var", "var_lo", "var_hi", "es", "es_lo", "es_hi")
+_WORST = {"days": pl.Int64, "loss": pl.Float64, "start": pl.Int64, "end": pl.Int64}
 _DRAWDOWN = {
     "peak": pl.Int64,
     "trough": pl.Int64,
@@ -219,6 +312,10 @@ def _wealth(r: Array) -> Array:
 def _max_drawdown(r: Array) -> Array:
     wealth = _wealth(r)
     return np.asarray((1 - wealth / np.maximum.accumulate(wealth, axis=1)).max(axis=1))
+
+
+def _ratio(top: float, bottom: float) -> float:
+    return top / bottom if bottom else float("nan")
 
 
 def _finite(returns: npt.ArrayLike) -> Array:
