@@ -115,6 +115,7 @@ daily returns as an array, so they also work on returns that did not come from t
 ```python
 from backtest import drawdown_risk, drawdowns, shape, sharpe_range, var_es, worst_periods
 from backtest import future_worst, tail_fit, tail_risk, tail_thresholds
+from backtest import tail_holdout, tail_stability
 
 var_es(
     res.returns
@@ -130,6 +131,8 @@ tail_fit(res.returns)  # threshold, exceedances, events, xi, xi_lo, xi_hi, beta,
 tail_thresholds(res.returns)  # exceedances | threshold | events | xi | beta | hill | note
 tail_risk(res.returns)  # level | empirical_var | ... | gpd_var | gpd_es | var_xi_0.25 | note
 future_worst(res.returns)  # worst_day, chance_of_new_worst, median, p95 and their ranges
+tail_stability(res.returns)  # part | start | end | days | exceedances | per_year | xi | note
+tail_holdout(res.returns)  # train_days, test_days, var, expected, breaches, chance_of_as_many
 ```
 
 | name | what it gives | source |
@@ -144,6 +147,8 @@ future_worst(res.returns)  # worst_day, chance_of_new_worst, median, p95 and the
 | `tail_thresholds(returns, counts)` | the same fit at several numbers of exceedances, under the same event rules | Coles 2001, 4.3 |
 | `tail_risk(returns, levels)` | value at risk and expected shortfall at 97.5%, 99% and 99.9% from the tail fit, with ranges, beside the empirical and normal figures and the value at risk with the shape fixed at 0.25 and 0.33 | McNeil and Frey 2000, section 2 |
 | `future_worst(returns, horizon=252)` | the worst day of the run, the chance that the next year holds a worse one, and the median and 95th percentile of the largest loss of the next year | records of an exchangeable sequence and the Poisson-GPD model: Embrechts, Kluppelberg and Mikosch 1997, chapter 6; Coles 2001, 4.3.3 |
+| `tail_stability(returns, parts=2)` | per consecutive part of the run: the days beyond the threshold of the whole run, their rate per year, and the shape fitted to the part alone | Embrechts, Kluppelberg and Mikosch 1997, chapter 6 (check stationarity before fitting) |
+| `tail_holdout(returns, level=0.99)` | the value at risk fitted on the first half and the number of days of the second half that lost more, against the number expected | Kupiec 1995 for the count |
 | `gpd_fit(excess)` | the maximum-likelihood fit itself, for any excesses, with `xi` kept between -0.5 and 2 | Hosking and Wallis 1987 for the starting point; Smith 1985 for the lower limit |
 | `backtest.risk.stationary_bootstrap(n)` | the resampled histories behind every range | Politis and Romano 1994 |
 
@@ -198,6 +203,12 @@ How to read it:
   no model: after 1000 days, the next 252 hold a new worst day with probability 252 / 1252.
   `median` and `p95` come from the tail fit and assume the next year is like the run: the
   same volatility and the same rate of bad days.
+- Before trusting any tail figure, read `tail_stability` and `tail_holdout`. If one part of
+  the run holds most of the exceedances, or `xi` differs between the parts, the run is not one
+  regime and a fit that pools it describes neither. If the second half breached the value at
+  risk of the first far more often than expected, the first half understated the risk. Both
+  describe and neither tests: bad days cluster, so `chance_of_as_many` overstates the
+  evidence.
 - `sharpe_range` ignores the search: for a strategy chosen among several, use `evaluate` below.
 - `seed`, `paths` and `block` are arguments; record them with the result.
 
