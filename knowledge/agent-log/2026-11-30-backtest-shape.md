@@ -25,7 +25,7 @@ of the return distribution and on its dependence on single days. No skill or loo
 - Skew is given twice. The quantile version cannot be set by one day; the moment version is the
   one readers know. The moment kurtosis carries a note when one day holds over half of the fourth
   powers, instead of being removed: the reader sees both the number and the reason to ignore it.
-- The three thresholds (0.1 of the squared returns, 0.5 of the fourth powers, 0.1 of
+- The three thresholds (0.1 of the squared deviations, 0.5 of the fourth powers, 0.1 of
   autocorrelation) and the five best days are defaults of this tool. The docstring and the README
   say so.
 - `shape` gives no ranges. A range on a moment that one day sets would mislead; the note is the
