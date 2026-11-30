@@ -5,8 +5,9 @@ from __future__ import annotations
 import math
 
 import numpy as np
+import polars as pl
 import pytest
-from backtest import tail_fit, tail_holdout, tail_risk, tail_stability
+from backtest import tail_diagnostics, tail_fit, tail_holdout, tail_risk, tail_stability
 
 
 def _calm_then_wild(seed: int = 0) -> np.ndarray:
@@ -137,3 +138,90 @@ def test_share_and_train_are_used_as_given() -> None:
     assert out["var"] == tail_risk(r[:2000], levels=(0.99,), share=0.05, paths=1)["gpd_var"][0]
     assert out["var"] != tail_holdout(r)["var"]
     assert tail_holdout(r[:100], train=0.29)["train_days"] == 29  # 100 * 0.29 is 28.999...
+
+
+def test_diagnostics_by_hand() -> None:
+    r = np.full(40, 0.01)
+    r[np.arange(12) * 3] = -0.01 * np.arange(1, 13)  # losses of 1% to 12%
+    out = tail_diagnostics(r)  # four fitted days, so thresholds among the worst eight
+    assert list(out) == ["fit", "mean_excess", "survival", "quantiles"]
+    assert out["mean_excess"].rows() == [
+        (pytest.approx(0.04), pytest.approx(0.045), 8),
+        (pytest.approx(0.05), pytest.approx(0.040), 7),
+        (pytest.approx(0.06), pytest.approx(0.035), 6),
+        (pytest.approx(0.07), pytest.approx(0.030), 5),
+    ]
+    assert out["survival"]["loss"].to_list() == pytest.approx([0.09, 0.10, 0.11, 0.12])
+    assert out["survival"]["share_beyond"].to_list() == pytest.approx(
+        [4 / 40, 3 / 40, 2 / 40, 1 / 40]
+    )
+    assert out["fit"].row(0, named=True)["threshold"] == pytest.approx(0.08)
+    assert out["fit"]["note"][0] == "not enough data"  # the four days are within one event
+    assert out["survival"]["fitted"].null_count() == 4
+    assert out["quantiles"].height == 0
+
+
+def test_mean_excess_tells_the_tail() -> None:
+    rng = np.random.default_rng(0)
+    flat = tail_diagnostics(-rng.exponential(0.01, 20000))["mean_excess"]
+    assert flat["mean_excess"][0] == pytest.approx(0.01, rel=0.05)  # an exponential tail: flat
+    assert flat["mean_excess"][-500] == pytest.approx(0.01, rel=0.15)
+    heavy = tail_diagnostics(-0.001 * (1 + rng.pareto(1 / 0.3, 20000)))["mean_excess"]
+    slope = np.polyfit(heavy["threshold"][:3500], heavy["mean_excess"][:3500], 1)[0]
+    assert slope == pytest.approx(0.3 / 0.7, rel=0.2)  # a power tail: rising, slope xi / (1 - xi)
+    assert heavy["count"].to_list() == list(range(4000, 4, -1))
+
+
+def test_fitted_curves_run_through_the_points() -> None:
+    r = -0.01 * np.random.default_rng(1).standard_t(4, 5000)
+    out = tail_diagnostics(r)
+    fit = tail_fit(r, paths=1)
+    assert out["fit"]["xi"][0] == fit["xi"]
+    assert out["fit"]["note"][0] == ""
+    survival = out["survival"]
+    assert survival.height == 500
+    assert survival["share_beyond"][0] == pytest.approx(0.1)
+    assert survival["share_beyond"][-1] == pytest.approx(1 / 5000)
+    body = survival[:450]  # all but the fifty largest
+    assert (body["fitted"] / body["share_beyond"]).to_numpy() == pytest.approx(1.0, abs=0.12)
+    quantiles = out["quantiles"]
+    assert quantiles["observed"].to_list() == survival["loss"].to_list()
+    assert (quantiles["fitted"][:450] / quantiles["observed"][:450]).to_numpy() == pytest.approx(
+        1.0, abs=0.05
+    )
+    assert quantiles["fitted"].is_sorted()
+    first = fit["threshold"] + fit["beta"] / fit["xi"] * ((1 - 0.5 / 500) ** -fit["xi"] - 1)  # type: ignore[operator]
+    assert quantiles["fitted"][0] == pytest.approx(first)
+
+
+def test_diagnostics_without_a_tail() -> None:
+    out = tail_diagnostics(np.full(100, 0.001))
+    assert out["fit"]["note"][0] == "not enough data"
+    assert [out[name].height for name in ("mean_excess", "survival", "quantiles")] == [0, 0, 0]
+    short = tail_diagnostics(0.01 * np.random.default_rng(0).standard_t(4, 400), share=0.05)
+    assert short["fit"]["note"][0] == "few tail events"
+    assert short["survival"].height == 20
+
+
+def test_mean_excess_with_tied_losses() -> None:
+    rng = np.random.default_rng(3)
+    r = 0.01 * rng.standard_t(4, 5000)
+    stopped = (r < -0.02) & (rng.random(5000) >= 0.2)
+    r[stopped] = -0.02  # a 2% stop that one breach in five gaps through
+    table = tail_diagnostics(r)["mean_excess"]
+    assert table["threshold"].is_unique().all()
+    loss = -r
+    for u, mean_excess, count in table.filter(pl.col("threshold") >= 0.02).head(3).rows():
+        assert count == int((loss > u).sum())
+        assert mean_excess == pytest.approx(float((loss[loss > u] - u).mean()))
+    capped = tail_diagnostics(np.maximum(0.01 * rng.standard_t(4, 5000), -0.02))["mean_excess"]
+    assert capped["mean_excess"].min() > 0  # no row for a level that no day exceeds
+
+
+def test_mean_excess_keeps_to_losses_and_to_the_run() -> None:
+    few = np.r_[np.full(89, 0.01), -0.01 * np.arange(1, 12)]  # eleven losing days of a hundred
+    table = tail_diagnostics(few)["mean_excess"]
+    assert table["count"].to_list() == [10, 9, 8, 7, 6, 5]  # a gain is never a threshold
+    assert table["threshold"].min() == pytest.approx(0.01)
+    whole = tail_diagnostics(-0.01 * np.arange(1, 21), share=0.6)["mean_excess"]
+    assert whole["count"].to_list() == list(range(19, 4, -1))  # the run has twenty days

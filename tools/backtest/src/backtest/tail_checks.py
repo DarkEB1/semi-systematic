@@ -2,8 +2,9 @@
 
 A tail fit assumes the run is one regime: bad days arrive at a steady rate and their sizes come
 from one distribution. ``tail_stability`` shows whether that holds across consecutive parts of
-the run, and ``tail_holdout`` whether a fit on the first part of the run held on the rest. Both
-describe; neither tests. Bad days cluster, so a count that looks unusual for independent days is
+the run, ``tail_holdout`` whether a fit on the first part of the run held on the rest, and
+``tail_diagnostics`` gives the tables of the three standard plots. They
+describe; none tests. Bad days cluster, so a count that looks unusual for independent days is
 less unusual than it seems (ADR-0017).
 """
 
@@ -16,7 +17,7 @@ from scipy.stats import binom
 
 from backtest.risk import _finite
 from backtest.tail import _NO_RANGE, _fits, _join, tail_fit
-from backtest.tail_levels import tail_risk
+from backtest.tail_levels import _var_es, tail_risk
 
 
 def tail_stability(
@@ -119,6 +120,69 @@ def tail_holdout(
         "breaches": breaches,
         "chance_of_as_many": float(binom.sf(breaches - 1, test.size, 1 - level)),
     }
+
+
+def tail_diagnostics(returns: npt.ArrayLike, *, share: float = 0.10) -> dict[str, pl.DataFrame]:
+    """Three tables to plot against the tail fit, and the fit itself: a fit they contradict is wrong.
+
+    - ``"fit"``: one row with ``threshold, exceedances, events, xi, beta, note`` of ``tail_fit``.
+    - ``"mean_excess"``: ``threshold, mean_excess, count``. For each threshold among the worst
+      ``2 * exceedances`` days, the mean amount by which the ``count`` larger losses exceed it
+      (at least five), one row per distinct threshold. Plotted against the threshold, a rising straight line is a heavy tail
+      (slope ``xi / (1 - xi)``), a flat one an exponential tail, a falling one a bounded tail.
+      The fit is sound from the threshold where the line becomes straight.
+    - ``"survival"``: ``loss, share_beyond, fitted`` for the fitted days: the share of days with
+      a loss at least that large, in the run and under the fit. On two log scales a power tail
+      is a straight line, and the fitted curve should run through the points.
+    - ``"quantiles"``: ``fitted, observed``: each fitted day against the loss the fit expects at
+      its rank. Points off the diagonal at the top say the fit misses the largest losses.
+
+    The three are the standard graphical checks of a tail fit (Embrechts, Kluppelberg and
+    Mikosch 1997, section 6.2; Coles 2001, section 4.3). ``fitted`` is missing and
+    ``"quantiles"`` is empty when ``tail_fit`` gives no fit; the two other tables need only a
+    threshold that is a loss.
+    """
+    r = _finite(returns)
+    loss, n = np.sort(-r), r.size
+    base = tail_fit(r, share=share, paths=1)
+    k = int(base["exceedances"] or 0)
+    fit = {c: [base[c]] for c in ("threshold", "exceedances", "events", "xi", "beta")}
+    out = {"fit": pl.DataFrame(fit | {"note": [_note(base["note"])]}, schema=_FIT)}
+    rows = []
+    for count in range(min(2 * k, n - 1), 4, -1):  # the threshold is the next loss down
+        u = float(loss[-count - 1])
+        if u > 0 and loss[-count] > u:  # a loss, and one every counted day is beyond
+            rows.append((u, float(loss[-count:].mean() - u), count))
+    out["mean_excess"] = pl.DataFrame(rows, schema=_MEAN_EXCESS, orient="row")
+    top = loss[-k:] if k else loss[:0]
+    beyond = (n - np.searchsorted(loss, top, side="left")) / n  # days with a loss at least as large
+    fitted: list[float | None] = [None] * k
+    quantiles = pl.DataFrame(schema=_QUANTILES)
+    if base["xi"] is not None:
+        u, xi, beta = float(base["threshold"]), float(base["xi"]), float(base["beta"])  # type: ignore[arg-type]
+        z = np.maximum(1 + xi * (top - u) / beta, 0.0)
+        tail = np.exp(-(top - u) / beta) if abs(xi) < 1e-8 else z ** (-1 / xi)
+        fitted = (k / n * tail).tolist()
+        rank = (np.arange(1, k + 1) - 0.5) / k
+        expected = _var_es(1 - rank, u, np.full(k, xi), beta)[0]
+        quantiles = pl.DataFrame({"fitted": expected, "observed": top}, schema=_QUANTILES)
+    out["survival"] = pl.DataFrame(
+        {"loss": top, "share_beyond": beyond, "fitted": fitted}, schema=_SURVIVAL
+    )
+    return out | {"quantiles": quantiles}
+
+
+_FIT = {
+    "threshold": pl.Float64,
+    "exceedances": pl.Int64,
+    "events": pl.Int64,
+    "xi": pl.Float64,
+    "beta": pl.Float64,
+    "note": pl.String,
+}
+_MEAN_EXCESS = {"threshold": pl.Float64, "mean_excess": pl.Float64, "count": pl.Int64}
+_SURVIVAL = {"loss": pl.Float64, "share_beyond": pl.Float64, "fitted": pl.Float64}
+_QUANTILES = {"fitted": pl.Float64, "observed": pl.Float64}
 
 
 def _note(note: object) -> str:
