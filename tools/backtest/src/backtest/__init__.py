@@ -34,7 +34,8 @@ the ``Result`` of every candidate tried.
 The risk layer (ADR-0017) reads a finished run: ``var_es``, ``sharpe_range``,
 ``drawdowns``, ``drawdown_risk``, ``shape`` and ``worst_periods`` take ``res.returns``;
 so do ``tail_fit`` and ``tail_thresholds``, which fit the shape of the loss tail, and
-``tail_risk`` and ``future_worst``, which read losses beyond the data from that fit.
+``tail_risk`` and ``future_worst``, which read losses beyond the data from that fit, and
+``tail_stability`` and ``tail_holdout``, which check the fit.
 """
 
 from __future__ import annotations
@@ -60,10 +61,11 @@ from backtest.risk import drawdown_risk, drawdowns, shape, sharpe_range, var_es,
 from backtest.splits import purged_kfold, walk_forward
 from backtest.strategy import Context, Strategy
 from backtest.tail import gpd_fit, tail_fit, tail_thresholds
+from backtest.tail_checks import tail_holdout, tail_stability
 from backtest.tail_levels import future_worst, tail_risk
 from backtest.weights import TargetWeights, run_weights
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 __all__ = [
     "BorrowCost",
     "BpsCost",
@@ -105,7 +107,9 @@ __all__ = [
     "sharpe_se",
     "subgaussian_lower_bounds",
     "tail_fit",
+    "tail_holdout",
     "tail_risk",
+    "tail_stability",
     "tail_thresholds",
     "var_es",
     "worst_periods",
