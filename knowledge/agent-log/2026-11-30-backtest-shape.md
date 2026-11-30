@@ -30,15 +30,18 @@ of the return distribution and on its dependence on single days. No skill or loo
   say so.
 - `shape` gives no ranges. A range on a moment that one day sets would mislead; the note is the
   reliability statement here.
-- `worst_periods` uses overlapping windows of 1, 5 and 21 days and takes no calendar. The worst
-  calendar week and month of the plan are covered: an overlapping window is at least as bad.
+- `worst_periods` uses overlapping windows of 1, 5 and 21 trading days and takes no calendar.
+  They stand in for the worst calendar week and month of the plan but are not the same figure: a
+  short week or a long month can lose more than the window shows.
+- The two single-day shares are taken on deviations from the mean, like the volatility and the
+  kurtosis they qualify. A constant series returns NaN for every ratio and no note.
 - Left for the step that reads a `Result`: the top instrument's share of P&L, the worst days
   split by instrument and cause, exposure and the single-name shock. They need positions, and
   `risk.py` takes arrays only.
 
 ## Summary
 
-Done: `shape`, `worst_periods`, version 0.7.0, 5 tests, README. Nothing was run on real data.
+Done: `shape`, `worst_periods`, version 0.7.0, 10 tests, README. Nothing was run on real data.
 
 ## Files touched
 

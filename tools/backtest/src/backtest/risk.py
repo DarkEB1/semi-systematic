@@ -24,7 +24,7 @@ FEW_EVENTS = 20  # fewer separate tail events than this: the figure is flagged
 MIN_EVENTS = 5  # fewer than this: no figure is given
 EVENT_GAP = 5  # tail days more than this many days apart are separate events
 MIN_HORIZONS = 5  # a drawdown over a horizon is resampled only from a run this many times longer
-ONE_DAY_VOL = 0.1  # one day holds more than this share of the squared returns: flagged
+ONE_DAY_VOL = 0.1  # one day holds more than this share of the squared deviations: flagged
 ONE_DAY_KURTOSIS = 0.5  # one day holds more than this share of the fourth powers: flagged
 AUTOCORRELATED = 0.1  # a first-lag autocorrelation larger than this in size: flagged
 BEST_DAYS = 5  # the Sharpe ratio is also given without this many best days
@@ -211,43 +211,45 @@ def shape(returns: npt.ArrayLike, *, periods_per_year: float = 252.0) -> pl.Data
       five best days, to show whether the edge is a handful of days.
     - ``quantile_skew``: ``(q95 + q05 - 2 * median) / (q95 - q05)``, between -1 and 1 (Hinkley
       1975); negative when the bad days reach further than the good ones. ``tail_ratio``:
-      ``q95 / -q05``. Both use quantiles only, so one extreme day cannot set them.
+      ``q95 / -q05``, given when the two have opposite signs. Both use quantiles only, so one
+      extreme day cannot set them.
     - ``skew``, ``excess_kurtosis``: the moment versions (Cont 2001, "Empirical properties of
       asset returns"). On a heavy tail they are set by the largest day and do not settle.
-    - ``largest_day_share``: the largest squared return over the sum of squared returns, the
+    - ``largest_day_share``: the largest squared deviation from the mean over their sum, the
       max-to-sum ratio of Embrechts, Kluppelberg and Mikosch (1997, section 6.2.6).
     - ``autocorrelation``: of the returns at one day's lag (Lo 2002 for its effect on the Sharpe).
 
     A note marks a figure to distrust: volatility and Sharpe when one day holds over 10% of the
-    squared returns, kurtosis when one day holds over half of the fourth powers, everything
+    squared deviations, kurtosis when one day holds over half of the fourth powers, everything
     when the autocorrelation is beyond 0.1 either way (stale prices or look-ahead are the usual
     causes). The three thresholds and the five days are this tool's defaults, not from a source.
+    A constant series has no shape: every ratio is NaN and no note is given.
     """
     r = _finite(returns)
-    dev = r - r.mean()
+    flat = float(np.ptp(r)) == 0  # a constant series has no shape; rounding must not invent one
+    dev = np.zeros_like(r) if flat else r - r.mean()
+    vol = 0.0 if flat else float(r.std(ddof=1))
     var = float((dev**2).mean())
     q05, q50, q95 = (float(q) for q in np.quantile(r, (0.05, 0.5, 0.95)))
     rest = np.sort(r)[:-BEST_DAYS]
-    share2 = _ratio(float((r**2).max()), float((r**2).sum()))
-    share4 = _ratio(float((r**4).max()), float((r**4).sum()))
+    quiet = rest.size < 2 or float(np.ptp(rest)) == 0
+    share2 = _ratio(float((dev**2).max()), float((dev**2).sum()))
+    share4 = _ratio(float((dev**4).max()), float((dev**4).sum()))
     rho = _ratio(float((dev[1:] * dev[:-1]).sum()), float((dev**2).sum()))
-    one_day = "one day sets it, ignore it" if share4 > ONE_DAY_KURTOSIS else ""
     scale = float(np.sqrt(periods_per_year))
     rows = [
         ("mean", float(r.mean()), ""),
-        ("vol", float(r.std(ddof=1)), ""),
-        ("sharpe", _ratio(float(r.mean()), float(r.std(ddof=1))) * scale, ""),
-        (
-            "sharpe_ex_best",
-            _ratio(float(rest.mean()), float(rest.std(ddof=1))) * scale
-            if rest.size > 1
-            else np.nan,
-            "",
-        ),
+        ("vol", vol, ""),
+        ("sharpe", _ratio(float(r.mean()), vol) * scale, ""),
+        ("sharpe_ex_best", np.nan if quiet else float(rest.mean() / rest.std(ddof=1)) * scale, ""),
         ("quantile_skew", _ratio(q95 + q05 - 2 * q50, q95 - q05), ""),
-        ("tail_ratio", _ratio(q95, -q05) if q05 < 0 else np.nan, ""),
+        ("tail_ratio", q95 / -q05 if q05 < 0 < q95 else np.nan, ""),
         ("skew", _ratio(float((dev**3).mean()), var**1.5), ""),
-        ("excess_kurtosis", _ratio(float((dev**4).mean()), var**2) - 3, one_day),
+        (
+            "excess_kurtosis",
+            _ratio(float((dev**4).mean()), var**2) - 3,
+            "one day sets it, ignore it" if share4 > ONE_DAY_KURTOSIS else "",
+        ),
         (
             "largest_day_share",
             share2,
@@ -272,19 +274,20 @@ def worst_periods(
 
     ``loss`` is the compounded return over the worst ``days`` consecutive days, as a positive
     fraction (negative if no such run lost money). ``start`` and ``end`` are its first and last
-    day, as row positions or as the entries of ``dates``. The windows overlap, so the worst five
-    days are at least as bad as the worst calendar week. A window longer than the run has no row.
+    day, as row positions or as the entries of ``dates``. The windows overlap and count trading
+    days, so they are not calendar weeks or months. A window longer than the run has no row.
+    It is a plain minimum over the sample, with no estimator and no source behind it.
     """
     wealth = _wealth(_finite(returns)[None, :])[0]
     rows = []
     for days in windows:
         if not 1 <= days < wealth.size:
             continue
-        over = wealth[days:] / wealth[:-days] - 1
-        start = int(np.argmin(over))
-        rows.append(
-            {"days": days, "loss": -float(over[start]), "start": start, "end": start + days - 1}
-        )
+        with np.errstate(divide="ignore", invalid="ignore"):  # after a total loss NAV is zero
+            over = wealth[days:] / wealth[:-days] - 1
+        start = int(np.nanargmin(over))
+        end = start + days - 1
+        rows.append({"days": days, "loss": -float(over[start]), "start": start, "end": end})
     table = pl.DataFrame(rows, schema=_WORST)
     if dates is None:
         return table

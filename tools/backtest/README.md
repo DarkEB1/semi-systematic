@@ -133,7 +133,7 @@ worst_periods(res.returns, res.daily["date"])  # days | loss | start | end
 | `sharpe_range(returns)` | the annualised Sharpe ratio of one pre-chosen strategy | Lo 2002 for why it needs an interval |
 | `drawdowns(returns, dates, top=5)` | the deepest falls from a high: when each began, bottomed and was regained | the usual definition, e.g. Magdon-Ismail and Atiya 2004, "Maximum Drawdown" |
 | `drawdown_risk(returns, horizon=252)` | the worst drawdown, the share of days under water, where the worst drawdown sits among resampled histories, and the drawdown to plan for over a year if the edge were not there | bootstrap of the drawdown, Politis and Romano 1994 |
-| `shape(returns)` | mean, volatility, Sharpe with and without the five best days, skew from quantiles and from moments, excess kurtosis, the largest day's share of the squared returns, first-lag autocorrelation; a note on each figure a single day or stale prices make unreliable | Cont 2001; Hinkley 1975 (quantile skew); Embrechts, Kluppelberg and Mikosch 1997, 6.2.6 (max-to-sum ratio); Lo 2002 |
+| `shape(returns)` | mean, volatility, Sharpe with and without the five best days, skew from quantiles and from moments, excess kurtosis, the largest day's share of the squared deviations from the mean, first-lag autocorrelation; a note on each figure a single day or stale prices make unreliable | Cont 2001; Hinkley 1975 (quantile skew); Embrechts, Kluppelberg and Mikosch 1997, 6.2.6 (max-to-sum ratio); Lo 2002 |
 | `worst_periods(returns, dates, windows=(1, 5, 21))` | the worst compounded loss over any 1, 5 and 21 consecutive days, and when | standard practice |
 | `backtest.risk.stationary_bootstrap(n)` | the resampled histories behind every range | Politis and Romano 1994 |
 
