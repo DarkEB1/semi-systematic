@@ -144,6 +144,8 @@ def report(
     cfg = cfg or data.settings()
     out = []
     for doc in dataset_docs():
+        if doc.frontmatter.get("status") == "draft":  # not live yet (e.g. no credentials)
+            continue
         keys = data.list_keys(doc.raw_prefix, client=client, cfg=cfg) if doc.source else []
         out.append(assess(doc, keys, today, con=con, cfg=cfg))
     return out

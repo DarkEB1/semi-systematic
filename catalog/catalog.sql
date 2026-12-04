@@ -40,3 +40,7 @@ SELECT * FROM read_parquet('s3://{bucket}/raw/cboe/vol_indices_daily/*/*/*.parqu
 -- raw: tff_fx_weekly from cftc (daily)
 CREATE OR REPLACE VIEW cftc_tff_fx_weekly AS
 SELECT * FROM read_parquet('s3://{bucket}/raw/cftc/tff_fx_weekly/*/*/*.parquet', hive_partitioning = true, union_by_name = true);
+
+-- raw: statement_daily from ibkr (daily)
+CREATE OR REPLACE VIEW ibkr_statement_daily AS
+SELECT * FROM read_parquet('s3://{bucket}/raw/ibkr/statement_daily/*/*/*.parquet', hive_partitioning = true, union_by_name = true);

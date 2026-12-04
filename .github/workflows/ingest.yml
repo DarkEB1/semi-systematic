@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [yahoo, fred, ecb, bcb, cboe, cftc]
+        source: [yahoo, fred, ecb, bcb, cboe, cftc, ibkr]
     env:
       QUANT_ROLE: ingest
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -56,6 +56,8 @@ jobs:
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_INGEST_SECRET }}
       VENDOR_API_KEY: ${{ secrets.VENDOR_API_KEY }}
       FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      IB_FLEX_TOKEN: ${{ secrets.IB_FLEX_TOKEN }}
+      IB_FLEX_QUERY_ID: ${{ secrets.IB_FLEX_QUERY_ID }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - uses: astral-sh/setup-uv@e92bafb6253dcd438e0484186d7669ea7a8ca1cc # v6.4.3

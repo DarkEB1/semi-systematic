@@ -14,7 +14,7 @@ def _():
     HERE = pathlib.Path(__file__).resolve().parent
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
-    from pages import agent_log, board, data_health, experiments, knowledge, tools
+    from pages import agent_log, board, book, data_health, experiments, knowledge, tools
 
     PAGES = {
         "experiments": experiments,
@@ -23,6 +23,7 @@ def _():
         "agent-log": agent_log,
         "tools": tools,
         "board": board,
+        "book": book,
     }
     page = mo.ui.dropdown(options=list(PAGES), value="experiments", label="page")
     return PAGES, mo, page

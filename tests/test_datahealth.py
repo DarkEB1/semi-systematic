@@ -66,3 +66,13 @@ def test_missing_symbol_and_unreadable_file_cannot_be_healthy_on_month_start(use
             raise OSError("unreadable")
 
     assert datahealth.max_date_in("key", con=BrokenConnection(), cfg=user_cfg) is None
+
+
+def test_draft_dataset_is_not_checked(tmp_path, monkeypatch, user_cfg):
+    live = DatasetDoc("live", tmp_path, "tester", "fred", "daily", 1, {"status": "active"})
+    draft = DatasetDoc(
+        "statement_daily", tmp_path, "tester", "ibkr", "daily", 1, {"status": "draft"}
+    )
+    monkeypatch.setattr(datahealth, "dataset_docs", lambda: [live, draft])
+    monkeypatch.setattr(datahealth.data, "list_keys", lambda *a, **k: [])
+    assert [h.dataset for h in datahealth.report(dt.date(2026, 10, 5), cfg=user_cfg)] == ["live"]
