@@ -19,7 +19,7 @@ import datetime as dt
 import sys
 from types import ModuleType
 
-from quant.ingest import bcb, cboe, cftc, ecb, fred, yahoo
+from quant.ingest import bcb, cboe, cftc, ecb, fred, ibkr, yahoo
 
 SOURCES: dict[str, ModuleType] = {
     cftc.SOURCE: cftc,
@@ -28,6 +28,7 @@ SOURCES: dict[str, ModuleType] = {
     ecb.SOURCE: ecb,
     fred.SOURCE: fred,
     yahoo.SOURCE: yahoo,
+    ibkr.SOURCE: ibkr,
 }
 
 
