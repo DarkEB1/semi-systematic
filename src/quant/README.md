@@ -11,6 +11,7 @@ prefix rules and the schema contract live in one place and are tested once.
 | `quant.datahealth` | latest partition versus the cadence promised in each dataset README; opens or updates one issue per stale dataset (a `draft` dataset is skipped) | `just data-health`, the hub's data-health page, `data-health.yml` |
 | `quant.audit` | lists the bucket and flags keys outside the three prefixes or over the size cap | `just audit`, `audit.yml` |
 | `quant.fund` | the fund's live books: `fund/journal.csv` plus the IB statement, replayed by `tools/book` and reconciled with IB (ADR-0016) | `fund.load()`, the hub's Book page |
+| `quant.fund_entry` | one hand-journal row from the Book page's form: checked by replaying the journal with it, then proposed as a pull request from a temporary worktree | the hub's Book page |
 | `quant.datasets` | parses the Source and Cadence sections of dataset READMEs | used by health and refresh |
 
 Rules that the code enforces rather than documents: `write_once` refuses an existing key and

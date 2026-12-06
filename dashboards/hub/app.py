@@ -26,7 +26,7 @@ def _():
         "book": book,
     }
     page = mo.ui.dropdown(options=list(PAGES), value="experiments", label="page")
-    return PAGES, mo, page
+    return PAGES, book, mo, page
 
 
 @app.cell
@@ -45,7 +45,28 @@ def _(mo):
 
 
 @app.cell
-def _(PAGES, dataset, mo, owner, page, query, status, tag):
+def _(book, mo):
+    # The Book page's form: check a journal row, then open a pull request with it.
+    journal_form = book.entry_form(mo)
+    send = mo.ui.run_button(label="Open the pull request")
+    return journal_form, send
+
+
+@app.cell
+def _(book, journal_form, mo):
+    checked, entry = book.check_entry(mo, journal_form.value)
+    return checked, entry
+
+
+@app.cell
+def _(book, checked, entry, journal_form, mo, send):
+    sent = book.send_entry(mo, entry) if send.value else mo.md("")
+    book_form = mo.vstack([journal_form, checked, send, sent, book.journal_table(mo)])
+    return (book_form,)
+
+
+@app.cell
+def _(PAGES, book_form, dataset, mo, owner, page, query, status, tag):
     filters = {
         "owner": owner.value,
         "tag": tag.value,
@@ -59,6 +80,8 @@ def _(PAGES, dataset, mo, owner, page, query, status, tag):
         "board": [owner, status],
     }.get(page.value, [])
     body = PAGES[page.value].render(mo, filters)
+    if page.value == "book":
+        body = mo.vstack([body, book_form])
     mo.vstack([mo.md("# semi-systematic hub"), mo.hstack([page, *controls]), body])
     return
 

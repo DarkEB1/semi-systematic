@@ -52,12 +52,15 @@ A new tool, `tools/book` (0.1.0), depending on `backtest` for `Market` (marks an
   A fill goes to the book named in the order's IB order reference, else to `unassigned`; income
   and fees go to `pool`. IB deposits are not booked from IB, so a deposit missing from the
   journal shows as a cash difference. The hub's Book page shows the result and says what is
-  missing when there is nothing to show; it never shows made-up figures.
+  missing when there is nothing to show; it never shows made-up figures. Its form adds a journal
+  row by opening a pull request (`quant.fund_entry`), checked by replaying the journal with it;
+  another member approves it against the IB account, so every hand-typed row is seen by two people.
 - **Later, in their own PRs**: limit checks (once the pods ADR fixes the limits).
 
 Open, for the team; the defaults below hold until decided: reporting currency USD (per
 `conventions.md`; GBP if the LLP is in the UK), NAV daily, average cost for realised P&L (to check
-against UK tax rules with the solicitor), who may append to the journal.
+against UK tax rules with the solicitor). Who may append to the journal: any member proposes,
+another approves the pull request.
 
 ## Consequences
 
