@@ -1,0 +1,35 @@
+<FlexQueryResponse queryName="book" type="AF">
+<FlexStatements count="1">
+<FlexStatement accountId="U0000000" fromDate="20261201" toDate="20261202" period="LastNCalendarDays" whenGenerated="20261203;020000">
+<Trades>
+<Trade accountId="U0000000" currency="USD" assetCategory="STK" symbol="SPY" tradeID="101" tradeDate="20261201" quantity="4" tradePrice="600" ibCommission="-1" ibCommissionCurrency="USD" buySell="BUY" orderReference="lucas" />
+<Trade accountId="U0000000" currency="USD" assetCategory="CASH" symbol="EUR.USD" tradeID="102" tradeDate="20261201" quantity="2000" tradePrice="1.05" ibCommission="-2" ibCommissionCurrency="USD" buySell="BUY" orderReference="nick" />
+<Trade accountId="U0000000" currency="EUR" assetCategory="STK" symbol="SAP" tradeID="103" tradeDate="20261202" quantity="10" tradePrice="198" ibCommission="-1" ibCommissionCurrency="EUR" buySell="BUY" orderReference="nick" />
+<Trade accountId="U0000000" currency="USD" assetCategory="STK" symbol="QQQ" tradeID="104" tradeDate="20261202" quantity="1" tradePrice="500" ibCommission="-1" ibCommissionCurrency="USD" buySell="BUY" orderReference="" />
+</Trades>
+<CashTransactions>
+<CashTransaction accountId="U0000000" currency="USD" symbol="" type="Deposits/Withdrawals" description="CASH RECEIPTS" amount="10000" reportDate="20261201" transactionID="201" />
+<CashTransaction accountId="U0000000" currency="EUR" symbol="SAP" type="Dividends" description="SAP CASH DIVIDEND" amount="5" reportDate="20261202" transactionID="202" />
+</CashTransactions>
+<OpenPositions>
+<OpenPosition accountId="U0000000" currency="USD" assetCategory="STK" symbol="SPY" reportDate="20261202" position="4" markPrice="610" />
+<OpenPosition accountId="U0000000" currency="EUR" assetCategory="STK" symbol="SAP" reportDate="20261202" position="10" markPrice="200" />
+<OpenPosition accountId="U0000000" currency="USD" assetCategory="STK" symbol="QQQ" reportDate="20261202" position="1" markPrice="505" />
+</OpenPositions>
+<CashReport>
+<CashReportCurrency accountId="U0000000" currency="BASE_SUMMARY" fromDate="20261201" toDate="20261202" endingCash="5021.44" />
+<CashReportCurrency accountId="U0000000" currency="USD" fromDate="20261201" toDate="20261202" endingCash="4996" />
+<CashReportCurrency accountId="U0000000" currency="EUR" fromDate="20261201" toDate="20261202" endingCash="24" />
+</CashReport>
+<EquitySummaryInBase>
+<EquitySummaryByReportDateInBase accountId="U0000000" currency="USD" reportDate="20261201" total="9997" />
+<EquitySummaryByReportDateInBase accountId="U0000000" currency="USD" reportDate="20261202" total="10086.44" />
+</EquitySummaryInBase>
+<ConversionRates>
+<ConversionRate reportDate="20261201" fromCurrency="EUR" toCurrency="USD" rate="1.05" />
+<ConversionRate reportDate="20261202" fromCurrency="EUR" toCurrency="USD" rate="1.06" />
+<ConversionRate reportDate="20261202" fromCurrency="USD" toCurrency="USD" rate="1" />
+</ConversionRates>
+</FlexStatement>
+</FlexStatements>
+</FlexQueryResponse>

@@ -43,13 +43,24 @@ A new tool, `tools/book` (0.1.0), depending on `backtest` for `Market` (marks an
   before the subscription; a redemption sells them the same way. A member's share is their units.
 - **Reconciliation**: positions and cash per currency against a broker statement, with a
   tolerance; every difference is a row, and the figures are official only when there is none.
-- **Later, in their own PRs**: the Interactive Brokers Flex ingest (`src/quant/data`, once the
-  account and a token exist), limit checks (once the pods ADR fixes the limits), and a Book page
-  in the hub.
+- **Live inputs** (`quant.fund`): the hand journal `fund/journal.csv` holds only what the broker
+  cannot know (members' capital, transfers between books, reversals). Everything else comes from
+  the Interactive Brokers Flex statement, ingested nightly as `raw/ibkr/statement_daily`
+  (`quant.ingest.ibkr`, `IB_FLEX_TOKEN` and `IB_FLEX_QUERY_ID` as repository secrets; with either
+  empty it writes nothing): fills, dividends, interest and fees become journal events, IB's marks
+  and FX rates are the market, and IB's positions, cash and NAV are what we reconcile against.
+  A fill goes to the book named in the order's IB order reference, else to `unassigned`; income
+  and fees go to `pool`. IB deposits are not booked from IB, so a deposit missing from the
+  journal shows as a cash difference. The hub's Book page shows the result and says what is
+  missing when there is nothing to show; it never shows made-up figures. Its form adds a journal
+  row by opening a pull request (`quant.fund_entry`), checked by replaying the journal with it;
+  another member approves it against the IB account, so every hand-typed row is seen by two people.
+- **Later, in their own PRs**: limit checks (once the pods ADR fixes the limits).
 
 Open, for the team; the defaults below hold until decided: reporting currency USD (per
 `conventions.md`; GBP if the LLP is in the UK), NAV daily, average cost for realised P&L (to check
-against UK tax rules with the solicitor), who may append to the journal.
+against UK tax rules with the solicitor). Who may append to the journal: any member proposes,
+another approves the pull request.
 
 ## Consequences
 
@@ -57,8 +68,10 @@ against UK tax rules with the solicitor), who may append to the journal.
   mistake leaves a trace.
 - Backtest and live results come from the same marks and can be compared, and real fees can
   later calibrate the backtester's cost model.
-- Until the IB ingest exists, the journal is typed by hand and the marks are research prices: the
-  figures are provisional.
+- Until the IB account and its Flex query exist, there is nothing to replay and the Book page
+  says so.
+- Every pod must type its book name in the order reference; a forgotten one lands in `unassigned`
+  and is visible on the page.
 
 ## Alternatives considered
 

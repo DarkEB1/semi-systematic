@@ -27,7 +27,7 @@ The markets we focus on are preliminarily EM and FX, restricted by the data avai
 Everything the team knows and builds lives here as plain text with consistent metadata: notes,
 meeting minutes and decisions under `knowledge/`, experiments and signals under `research/`, the
 data layer and catalog under `src/quant/` and `catalog/`, one dashboard hub under `dashboards/`,
-and the skills AI agents run under `.claude/skills/`. A retrieval index is built over all of it
+the fund's real books under [`fund/`](fund/README.md), and the skills AI agents run under `.claude/skills/`. A retrieval index is built over all of it
 (`just search "..."`). Data itself lives in a Cloudflare R2 bucket, never in git.
 
 Start with [knowledge/context/start-here.md](knowledge/context/start-here.md): the reading
